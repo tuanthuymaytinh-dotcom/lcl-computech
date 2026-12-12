@@ -4763,35 +4763,31 @@
       }
 
       try {
-        isApplyingRemoteUpdate = true;
-        lastSyncedJson = data.stateJson;
-        window.appState = JSON.parse(data.stateJson);
+        pulling = true;
+        lastData = d.stateJson;
+        const parsed = JSON.parse(d.stateJson);
+        setCurrentState(parsed);
         if (typeof STORAGE_KEY !== "undefined") {
-          localStorage.setItem(STORAGE_KEY, data.stateJson);
+          localStorage.setItem(STORAGE_KEY, d.stateJson);
         }
-        if (typeof updateSidebarLogo === "function") updateSidebarLogo();
-        if (typeof updateLowStockNavBadge === "function") updateLowStockNavBadge();
-
-        const activeBtn = document.querySelector(".nav-btn.bg-red-600");
-        const activeTab = activeBtn ? activeBtn.dataset.tab : "dashboard";
-        if (typeof switchTab === "function") switchTab(activeTab);
-
-        setSyncStatus("Đã đồng bộ Cloud", false);
+        if (typeof renderAll === "function") {
+          renderAll();
+        } else if (typeof switchTab === "function") {
+          const cur = document.querySelector(".nav-btn.bg-red-600");
+          switchTab(cur ? cur.dataset.tab : "dashboard");
+        }
+        showStatus("Đã đồng bộ Cloud", true);
       } catch (e) {
-        console.error("Parse remote state error:", e);
+        console.error(e);
       } finally {
-        isApplyingRemoteUpdate = false;
+        pulling = false;
       }
-    }, (err) => {
-      console.error("Snapshot listener error:", err);
-      setSyncStatus("Mất kết nối Cloud", true);
+    }, (e) => {
+      console.error(e);
+      showStatus("Mất kết nối Cloud", false);
     });
 
-    setTimeout(() => {
-      if (window.appState && typeof pushStateToCloud === "function") {
-        pushStateToCloud(true);
-      }
-    }, 800);
+    setTimeout(() => pushNow(true), 1000);
   })();
 </script>
 </body>
