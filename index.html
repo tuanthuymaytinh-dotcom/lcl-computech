@@ -4675,120 +4675,129 @@
         });
     </script>
 <!-- Firebase App & Firestore SDK (Compat v10) -->
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.1/firebase-firestore-compat.js"></script>
 <script>
-  (function initLclFirebaseRealtimeSync() {
-    const firebaseConfig = {
-      apiKey: "AIzaSyDea6B24yHbCB4HzfKsVRXBu4w1Cw_lM34",
-      authDomain: "lcl-computech.firebaseapp.com",
-      projectId: "lcl-computech",
-      storageBucket: "lcl-computech.firebasestorage.app",
-      messagingSenderId: "979429264925",
-      appId: "1:979429264925:web:bfbeae37cb3e51ebab40f4",
-      measurementId: "G-N3BHR6YCDC"
-    };
+(function initLclFirebaseRealtimeSync() {
+  const config = {
+    apiKey: "AIzaSyDea6B24yHbCB4HzfKsVRXBu4w1Cw_lM34",
+    authDomain: "lcl-computech.firebaseapp.com",
+    projectId: "lcl-computech",
+    storageBucket: "lcl-computech.firebasestorage.app",
+    messagingSenderId: "979429264925",
+    appId: "1:979429264925:web:bfbeae37cb3e51ebab40f4"
+  };
 
-    if (!firebase.apps.length) {
-      firebase.initializeApp(firebaseConfig);
+  if (!window.firebase) return;
+  if (!firebase.apps.length) firebase.initializeApp(config);
+
+  const db = firebase.firestore();
+  const ref = db.collection("lcl_crm_realtime").doc("main_state");
+  const myId = "dev_" + Math.random().toString(36).slice(2, 8);
+  let pulling = false;
+  let lastData = "";
+
+  let badge = document.getElementById("lcl-cloud-badge");
+  if (!badge) {
+    badge = document.createElement("span");
+    badge.id = "lcl-cloud-badge";
+    badge.style.cssText = "padding:6px 10px;border-radius:10px;font-size:11px;font-weight:700;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;display:inline-flex;align-items:center;gap:6px;";
+    badge.textContent = "Đang kết nối Cloud...";
+    const target = document.querySelector("header > div:last-child") || document.querySelector("header");
+    if (target) target.prepend(badge);
+  }
+
+  function showStatus(msg, ok) {
+    if (!badge) return;
+    badge.textContent = msg;
+    badge.style.background = ok ? "#dcfce7" : "#fee2e2";
+    badge.style.color = ok ? "#166534" : "#991b1b";
+    badge.style.borderColor = ok ? "#86efac" : "#fca5a5";
+  }
+
+  function getCurrentState() {
+    if (typeof appState !== "undefined" && appState) return appState;
+    if (window.appState) return window.appState;
+    return null;
+  }
+
+  function setCurrentState(nextVal) {
+    if (typeof appState !== "undefined") {
+      appState = nextVal;
     }
-    const db = firebase.firestore();
-    const docRef = db.collection("lcl_crm_realtime").doc("main_state");
+    window.appState = nextVal;
+  }
 
-    let isApplyingRemoteUpdate = false;
-    let lastSyncedJson = "";
-    const clientDeviceId = "dev_" + Math.random().toString(36).slice(2, 9);
+  function pushNow(force) {
+    const state = getCurrentState();
+    if (pulling || !state) return;
+    const raw = JSON.stringify(state);
+    if (!force && raw === lastData) return;
+    lastData = raw;
 
-    // Hiển thị trạng thái đồng bộ trên thanh công cụ
-    const headerRow = document.querySelector("header > div:nth-child(2)");
-    const syncBadge = document.createElement("span");
-    syncBadge.id = "lcl-cloud-sync-badge";
-    syncBadge.className = "px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-[11px] flex items-center gap-1.5";
-    syncBadge.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i><span>Đang kết nối Cloud...</span>';
-    if (headerRow) headerRow.prepend(syncBadge);
-
-    function setSyncStatus(text, isError) {
-      if (!syncBadge) return;
-      syncBadge.className = isError
-        ? "px-2.5 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-bold text-[11px] flex items-center gap-1.5"
-        : "px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-[11px] flex items-center gap-1.5";
-      syncBadge.innerHTML = `<i class="fa-solid ${isError ? 'fa-triangle-exclamation' : 'fa-cloud-check'}"></i><span>${text}</span>`;
-    }
-
-    // 1. Ghi đè hàm saveState() để tự động đẩy dữ liệu lên Firestore ngay khi thao tác
-    const originalSaveState = window.saveState;
-    window.saveState = function () {
-      if (typeof originalSaveState === "function") {
-        originalSaveState.apply(this, arguments);
-      }
-      if (isApplyingRemoteUpdate || !window.appState) return;
-
-      const payloadJson = JSON.stringify(window.appState);
-      if (payloadJson === lastSyncedJson) return;
-      lastSyncedJson = payloadJson;
-
-      setSyncStatus("Đang đồng bộ...", false);
-      docRef.set({
-        stateJson: payloadJson,
-        updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-        updatedBy: clientDeviceId
-      })
-      .then(() => setSyncStatus("Đã đồng bộ Cloud", false))
-      .catch((err) => {
-        console.error("Firebase Sync Error:", err);
-        setSyncStatus("Lỗi quyền Firestore", true);
-      });
-    };
-
-    // 2. Lắng nghe thay đổi thời gian thực từ các máy khác (điện thoại / máy tính khác)
-    docRef.onSnapshot((snap) => {
-      if (!snap.exists) {
-        // Lần đầu tiên chạy: đẩy dữ liệu hiện có lên Cloud
-        if (window.appState) window.saveState();
-        return;
-      }
-      const data = snap.data();
-      if (!data || !data.stateJson) {
-        setSyncStatus("Đã đồng bộ Cloud", false);
-        return;
-      }
-      if (data.updatedBy === clientDeviceId) {
-        lastSyncedJson = data.stateJson;
-        setSyncStatus("Đã đồng bộ Cloud", false);
-        return;
-      }
-      if (data.stateJson === lastSyncedJson) {
-        setSyncStatus("Đã đồng bộ Cloud", false);
-        return;
-      }
-
-      try {
-        pulling = true;
-        lastData = d.stateJson;
-        const parsed = JSON.parse(d.stateJson);
-        setCurrentState(parsed);
-        if (typeof STORAGE_KEY !== "undefined") {
-          localStorage.setItem(STORAGE_KEY, d.stateJson);
-        }
-        if (typeof renderAll === "function") {
-          renderAll();
-        } else if (typeof switchTab === "function") {
-          const cur = document.querySelector(".nav-btn.bg-red-600");
-          switchTab(cur ? cur.dataset.tab : "dashboard");
-        }
-        showStatus("Đã đồng bộ Cloud", true);
-      } catch (e) {
+    ref.set({
+      stateJson: raw,
+      updatedBy: myId,
+      updatedAt: Date.now()
+    }, { merge: true })
+      .then(() => showStatus("Đã đồng bộ Cloud", true))
+      .catch((e) => {
         console.error(e);
-      } finally {
-        pulling = false;
-      }
-    }, (e) => {
-      console.error(e);
-      showStatus("Mất kết nối Cloud", false);
-    });
+        showStatus("Chưa ghi được Cloud", false);
+      });
+  }
 
-    setTimeout(() => pushNow(true), 1000);
-  })();
+  if (typeof saveState === "function") {
+    const oldSave = saveState;
+    window.saveState = saveState = function () {
+      const res = oldSave.apply(this, arguments);
+      pushNow(false);
+      return res;
+    };
+  }
+
+  ref.onSnapshot((doc) => {
+    if (!doc.exists) {
+      pushNow(true);
+      return;
+    }
+    const d = doc.data();
+    if (!d || !d.stateJson) {
+      showStatus("Đã đồng bộ Cloud", true);
+      return;
+    }
+    if (d.updatedBy === myId || d.stateJson === lastData) {
+      lastData = d.stateJson;
+      showStatus("Đã đồng bộ Cloud", true);
+      return;
+    }
+    try {
+      pulling = true;
+      lastData = d.stateJson;
+      const parsed = JSON.parse(d.stateJson);
+      setCurrentState(parsed);
+      if (typeof STORAGE_KEY !== "undefined") {
+        localStorage.setItem(STORAGE_KEY, d.stateJson);
+      }
+      if (typeof renderAll === "function") {
+        renderAll();
+      } else if (typeof switchTab === "function") {
+        const cur = document.querySelector(".nav-btn.bg-red-600");
+        switchTab(cur ? cur.dataset.tab : "dashboard");
+      }
+      showStatus("Đã đồng bộ Cloud", true);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      pulling = false;
+    }
+  }, (e) => {
+    console.error(e);
+    showStatus("Mất kết nối Cloud", false);
+  });
+
+  setTimeout(() => pushNow(true), 1000);
+})();
 </script>
 </body>
 </html>
