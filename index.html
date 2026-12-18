@@ -2542,9 +2542,9 @@
                             <i class="fa-solid fa-image mr-1"></i> Chọn Ảnh
                             <input type="file" accept="image/*" onchange="handleReceiptImageSelect(event)" class="hidden">
                         </label>
-                        <label class="px-2 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-center cursor-pointer text-[11px]">
-                            <i class="fa-solid fa-file-excel mr-1"></i> File Excel
-                            <input type="file" accept=".xlsx,.xls,.csv" onchange="handleReceiptExcelSelect(event)" class="hidden">
+                        <label title="Chọn file Excel (.xlsx, .xls, .csv) hoặc file PDF (.pdf) để bóc tách dữ liệu" class="px-2 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-center cursor-pointer text-[11px]">
+                            <i class="fa-solid fa-file-lines mr-1"></i> Excel/PDF
+                            <input type="file" accept=".xlsx,.xls,.csv,.pdf,application/pdf" onchange="handleReceiptExcelSelect(event)" class="hidden">
                         </label>
                     </div>
 
@@ -12044,9 +12044,155 @@ ${sheetTexts.slice(0, 28000)}`;
             throw new Error(lastErr);
         }
 
+        async function parsePdfViaGeminiReceipt(file) {
+            const apiKey = (document.getElementById('ai-gemini-key')?.value || appState?.geminiApiKey || localStorage.getItem('lcl_gemini_api_key') || '').trim();
+            if (!apiKey) {
+                setAiScanStatus('Để bóc tách file PDF, vui lòng dán Gemini API Key ở ô bên trái rồi chọn lại file PDF!', 'err');
+                return;
+            }
+            localStorage.setItem('lcl_gemini_api_key', apiKey);
+            if (appState && appState.geminiApiKey !== apiKey) {
+                appState.geminiApiKey = apiKey;
+                saveState();
+            }
+
+            setAiScanStatus(`AI đang đọc & bóc tách dữ liệu từ file PDF "${file.name}"...`, 'info');
+            const base64Data = await new Promise((resolve, reject) => {
+                const r = new FileReader();
+                r.onload = () => {
+                    const res = String(r.result || '');
+                    resolve(res.includes(',') ? res.split(',')[1] : res);
+                };
+                r.onerror = () => reject(new Error('Không thể đọc file PDF.'));
+                r.readAsDataURL(file);
+            });
+
+            const prompt = `Đây là file PDF hóa đơn / phiếu xuất kho / báo giá của NHÀ CUNG CẤP giao cho cửa hàng máy tính của tôi.
+Hãy bóc tách chuẩn xác từng dòng hàng trong file PDF và trả về DUY NHẤT chuỗi JSON hợp lệ (không markdown, không giải thích) theo cấu trúc:
+{
+  "supplier": "Tên công ty nhà cung cấp phát hành phiếu (nếu thấy)",
+  "invoiceCode": "Số chứng từ / số phiếu trên hóa đơn (nếu thấy, không thì để chuỗi rỗng \"\")",
+  "invoiceDate": "Ngày lập hóa đơn/phiếu định dạng YYYY-MM-DD (nếu không thấy để chuỗi rỗng \"\")",
+  "items": [
+    {
+      "category": "Chọn 1 trong: Laptop, PC / Workstation, Màn hình, Mainboard, CPU, RAM, Ổ cứng SSD / HDD, Card đồ họa (VGA), Nguồn (PSU), Vỏ Case, Tản nhiệt, Phím / Chuột / Tai nghe, Sạc / Cáp / Phụ kiện, Thiết bị mạng / Văn phòng, Macbook",
+      "name": "Tên đầy đủ mặt hàng đúng như cột Tên hàng/Mặt hàng",
+      "qty": 1,
+      "serial": "Chỉ điền số Serial / Service Tag riêng nếu file ghi rõ, không có thì để trống \"\"",
+      "importPrice": 1550000,
+      "warrantyMonths": 0
+    }
+  ]
+}
+QUY TẮC:
+1. importPrice là đơn giá nhập số nguyên VNĐ (bỏ dấu cách, dấu chấm, dấu phẩy).
+2. warrantyMonths: Chỉ điền số tháng khi PDF ghi rõ; nếu ghi 0, "-", "Kbh" hoặc bỏ trống thì trả về 0.`;
+
+            let candidateModels = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro'];
+            try {
+                const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+                if (listRes.ok) {
+                    const listJson = await listRes.json();
+                    const validNames = (listJson.models || [])
+                        .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+                        .map(m => (m.name || '').replace(/^models\//, ''))
+                        .filter(n => n.includes('gemini') && !n.includes('embedding') && !n.includes('aqa') && !n.includes('tts') && !n.includes('imagen'));
+                    if (validNames.length > 0) {
+                        const flashModels = validNames.filter(n => n.includes('flash') && !n.includes('lite')).sort().reverse();
+                        const liteModels = validNames.filter(n => n.includes('flash') && n.includes('lite')).sort().reverse();
+                        const proModels = validNames.filter(n => n.includes('pro')).sort().reverse();
+                        candidateModels = [...new Set([...flashModels, ...liteModels, ...proModels, ...validNames])];
+                    }
+                }
+            } catch (e) {}
+
+            let parsed = null;
+            let lastErr = '';
+            for (const modelName of candidateModels) {
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{
+                            parts: [
+                                { text: prompt },
+                                { inline_data: { mime_type: 'application/pdf', data: base64Data } }
+                            ]
+                        }],
+                        generationConfig: {
+                            responseMimeType: 'application/json',
+                            temperature: 0.1,
+                            maxOutputTokens: 4096
+                        }
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    lastErr = data?.error?.message || `HTTP ${res.status}`;
+                    continue;
+                }
+                const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+                try {
+                    parsed = JSON.parse(cleaned);
+                    break;
+                } catch (e) {
+                    lastErr = 'Phản hồi JSON từ AI chưa hợp lệ.';
+                }
+            }
+
+            if (!parsed || !Array.isArray(parsed.items)) {
+                throw new Error(lastErr || 'Không thể bóc tách nội dung từ file PDF.');
+            }
+
+            if (parsed.supplier) {
+                const supEl = document.getElementById('ai-receipt-supplier-name');
+                if (supEl) supEl.value = parsed.supplier;
+            }
+            if (parsed.invoiceCode) {
+                const codeEl = document.getElementById('ai-receipt-batch-code');
+                if (codeEl && !codeEl.value) codeEl.value = parsed.invoiceCode;
+            }
+            if (parsed.invoiceDate && /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.invoiceDate).trim())) {
+                const dEl = document.getElementById('ai-receipt-supp-invoice-date');
+                if (dEl) dEl.value = String(parsed.invoiceDate).trim();
+            }
+
+            const mapped = parsed.items.map(it => {
+                const cost = Math.max(0, Number(it.importPrice) || 0);
+                return {
+                    category: it.category || inferCategoryFromProductName(it.name),
+                    name: cleanSupplierProductName(it.name),
+                    qty: Math.max(1, Number(it.qty) || 1),
+                    serial: String(it.serial || '').trim(),
+                    importPrice: cost,
+                    sellPrice: cost > 0 ? Math.round((cost * 1.15) / 10000) * 10000 : 0,
+                    warrantyMonths: Math.max(0, Number(it.warrantyMonths) || 0)
+                };
+            }).filter(x => x.name);
+
+            if (window._aiScanAppendMode && Array.isArray(aiParsedItems) && aiParsedItems.length > 0) {
+                aiParsedItems = [...aiParsedItems, ...mapped];
+            } else {
+                aiParsedItems = mapped;
+            }
+            renderAiParsedTable();
+            updateAiReceiptSupplierAndTotals();
+            setAiScanStatus(`Gemini AI đã bóc tách thành công ${mapped.length} dòng sản phẩm từ file PDF "${file.name}"! Kiểm tra lại rồi bấm "Nhập Toàn Bộ Vào Kho LCL".`, 'ok');
+        }
+
         function handleReceiptExcelSelect(e) {
             const file = e.target.files?.[0];
             if (!file) return;
+            if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+                parsePdfViaGeminiReceipt(file)
+                    .catch(err => {
+                        console.error(err);
+                        setAiScanStatus('Lỗi đọc file PDF: ' + (err.message || 'Không xác định'), 'err');
+                    })
+                    .finally(() => { if (e.target) e.target.value = ''; });
+                return;
+            }
             setAiScanStatus(`Đang đọc & giải mã file Excel "${file.name}"...`, 'info');
             const reader = new FileReader();
             reader.onload = async (ev) => {
@@ -14351,9 +14497,9 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
   </div>
 
   <div style="padding:8px 10px;border-top:1px solid #e2e8f0;background:#fff;display:flex;align-items:center;gap:6px;">
-    <label title="Đính kèm ảnh phiếu nhập/xuất hoặc file Excel (.xlsx, .xls, .csv)" style="background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe;border-radius:10px;padding:7px 10px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:800;flex-shrink:0;">
+    <label title="Đính kèm ảnh phiếu nhập/xuất, file Excel (.xlsx, .xls, .csv) hoặc file PDF (.pdf)" style="background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe;border-radius:10px;padding:7px 10px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:800;flex-shrink:0;">
       <i class="fa-solid fa-paperclip"></i><span>Đính kèm</span>
-      <input id="lcl-ai-file-input" type="file" accept="image/*,.xlsx,.xls,.csv" onchange="LCLInternalAI.handleFileSelect(event)" style="display:none;">
+      <input id="lcl-ai-file-input" type="file" accept="image/*,.xlsx,.xls,.csv,.pdf,application/pdf" onchange="LCLInternalAI.handleFileSelect(event)" style="display:none;">
     </label>
     <input id="lcl-ai-input" type="text" onkeydown="if(event.key==='Enter') LCLInternalAI.send()" onpaste="LCLInternalAI.handlePaste(event)" placeholder="Gửi ảnh phiếu, Excel hoặc gõ lệnh nhập/xuất kho..." style="flex:1;min-width:0;padding:8px 10px;border:1px solid #cbd5e1;border-radius:10px;font-size:12px;outline:none;">
     <button type="button" onclick="LCLInternalAI.send()" style="background:#dc2626;color:#fff;border:none;border-radius:10px;padding:8px 13px;font-weight:800;font-size:12px;cursor:pointer;flex-shrink:0;">Gửi</button>
@@ -14622,6 +14768,35 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
       if (!file) return;
       if (file.type.startsWith('image/')) {
         this.attachImageFile(file);
+        return;
+      }
+      if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+        const bar = document.getElementById('lcl-ai-attachment-bar');
+        const thumb = document.getElementById('lcl-ai-attach-thumb');
+        const icon = document.getElementById('lcl-ai-attach-icon');
+        const nameEl = document.getElementById('lcl-ai-attach-name');
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const res = String(ev.target.result || '');
+          const base64Data = res.includes(',') ? res.split(',')[1] : res;
+          this.attachedFile = {
+            kind: 'PDF',
+            name: file.name,
+            mimeType: 'application/pdf',
+            base64Data
+          };
+          if (thumb) thumb.style.display = 'none';
+          if (icon) {
+            icon.className = 'fa-solid fa-file-pdf text-rose-600 text-base';
+            icon.style.display = 'inline-block';
+          }
+          if (nameEl) nameEl.textContent = file.name;
+          if (bar) bar.style.display = 'flex';
+        };
+        reader.onerror = () => {
+          if (typeof showToast === 'function') showToast('Không đọc được file PDF này!', 'error');
+        };
+        reader.readAsDataURL(file);
         return;
       }
 
@@ -15139,7 +15314,7 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
       this.history.push({ role: 'bot', text: '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Đang bóc tách dữ liệu & đối chiếu kho LCL...' });
       this.render();
 
-      const apiKey = ((typeof appState !== 'undefined' && appState?.geminiApiKey) || document.getElementById('ai-gemini-key')?.value || '').trim();
+      const apiKey = ((typeof appState !== 'undefined' && appState?.geminiApiKey) || localStorage.getItem('lcl_gemini_api_key') || document.getElementById('ai-gemini-key')?.value || '').trim();
 
       if (fileObj && fileObj.kind === 'EXCEL') {
         const localParsed = this.parseExcelLocally(fileObj);
@@ -15178,7 +15353,7 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
       const systemPrompt = `Bạn là Trợ lý AI Nội bộ duy nhất của ứng dụng quản lý bán hàng, kho, bảo hành LCL COMPUTECH.
 QUY TẮC BẮT BUỘC:
 1. CHỈ hỗ trợ các nghiệp vụ trong App LCL (bóc tách phiếu nhập kho, phiếu xuất bán hàng, tra cứu tồn kho, công nợ KH/NCC, hướng dẫn sử dụng App).
-2. Khi người dùng gửi ảnh phiếu nhập/xuất, file Excel hoặc yêu cầu nhập/xuất hàng:
+2. Khi người dùng gửi ảnh phiếu nhập/xuất, file Excel, file PDF hoặc yêu cầu nhập/xuất hàng:
    - Xác định đây là phiếu NHẬP KHO ("IMPORT_STOCK" - mua vào của NCC) hay phiếu XUẤT BÁN ("CREATE_SALE" - bán ra cho khách hàng).
    - Trả lời ngắn gọn tóm tắt chứng từ, và BẮT BUỘC đính kèm đúng 1 khối JSON chuẩn ở cuối để hệ thống hiển thị Bảng Kiểm Duyệt cho người dùng xác nhận:
 \`\`\`json
@@ -15193,6 +15368,8 @@ Dữ liệu hiện tại của App LCL: ${this.buildAppContextSnapshot()}`;
           parts.push({ inline_data: { mime_type: fileObj.mimeType, data: fileObj.base64Data } });
         } else if (fileObj.kind === 'EXCEL') {
           parts.push({ text: '\n\nNội dung bảng Excel/CSV đính kèm:\n' + fileObj.textSummary });
+        } else if (fileObj.kind === 'PDF') {
+          parts.push({ inline_data: { mime_type: 'application/pdf', data: fileObj.base64Data } });
         }
       }
 
