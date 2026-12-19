@@ -3532,6 +3532,16 @@
         }
 
         // ==================== FORMATTING & HELPERS ====================
+        function stripViTones(str) {
+            return String(str || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/đ/g, 'd')
+                .replace(/Đ/g, 'D')
+                .toLowerCase()
+                .trim();
+        }
+
         function formatVND(num) {
             const n = Math.round(Number(num) || 0);
             return n.toLocaleString('vi-VN') + ' ₫';
@@ -4519,122 +4529,236 @@
             });
         }
 
-        function printPartnerDebtStatement(partnerId) {
+        function printPartnerDebtStatement(partnerId, fromDate = '', toDate = '') {
             const p = appState.customers.find(c => c.id === partnerId);
             if (!p) return;
-            const st = getPartnerLedgerStats(p);
-            const batches = buildSupplierImportBatches(p.id);
-            const custOrders = appState.orders.filter(o => o.customerId === p.id);
-            const suppPays = (appState.supplierPayments || []).filter(x => x.supplierId === p.id);
-            const custPays = (appState.customerPayments || []).filter(x => x.customerId === p.id);
+            const fDate = String(fromDate || '').trim();
+            const tDate = String(toDate || '').trim();
+            const inRange = (dStr) => {
+                if (!fDate && !tDate) return true;
+                const d = String(dStr || '').trim();
+                if (!d) return false;
+                if (fDate && d < fDate) return false;
+                if (tDate && d > tDate) return false;
+                return true;
+            };
+
+            const stAll = getPartnerLedgerStats(p);
+            const allBatches = buildSupplierImportBatches(p.id);
+            const allOrders = appState.orders.filter(o => o.customerId === p.id);
+            const allSuppPays = (appState.supplierPayments || []).filter(x => x.supplierId === p.id);
+            const allCustPays = (appState.customerPayments || []).filter(x => x.customerId === p.id);
+            const allCustReturns = (appState.returns || []).filter(r => r.customerId === p.id || normalizeTextKey(r.customerName) === normalizeTextKey(p.name));
+            const allSuppReturns = (appState.supplierReturns || []).filter(r => r.supplierId === p.id || normalizeTextKey(r.supplierName) === normalizeTextKey(p.name));
+
+            const batches = allBatches.filter(b => inRange(b.supplierInvoiceDate || b.importDate));
+            const custOrders = allOrders.filter(o => inRange(o.date));
+            const suppPays = allSuppPays.filter(x => inRange(x.date));
+            const custPays = allCustPays.filter(x => inRange(x.date));
+            const custReturns = allCustReturns.filter(r => inRange(r.date));
+            const suppReturns = allSuppReturns.filter(r => inRange(r.date));
+
+            const periodLabel = (!fDate && !tDate)
+                ? 'Toàn bộ lịch sử giao dịch'
+                : `Từ ngày ${fDate ? formatDate(fDate) : 'đầu'} đến ngày ${tDate ? formatDate(tDate) : 'nay'}`;
+
+            // Tổng hợp số liệu trong kỳ lọc
+            const periodBought = custOrders.reduce((s, o) => s + (Number(o.total) || 0), 0);
+            const periodCustPaidOrders = custOrders.reduce((s, o) => s + Math.min(Number(o.total) || 0, Math.max(0, Number(o.paidAmount) || 0)), 0);
+            const periodCustDebt = Math.max(0, periodBought - periodCustPaidOrders);
+            const periodCustRetVal = custReturns.reduce((s, r) => s + Math.max(0, Number(r.totalReturnValue || r.returnValue) || (r.returnedItems || []).reduce((ss, ri) => ss + Math.max(0, (Number(ri.soldPrice || ri.price) || 0) - (Number(ri.fee) || 0)), 0)), 0);
+
+            const periodSupplied = batches.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0);
+            const periodSuppPaidBatches = batches.reduce((s, b) => s + (Number(b.paidAmount) || 0), 0);
+            const periodSuppDebt = Math.max(0, periodSupplied - periodSuppPaidBatches);
+            const periodSuppRetVal = suppReturns.reduce((s, r) => s + (Number(r.totalAmount) || 0), 0);
+
+            const filterBarHtml = `
+                <div class="no-print mb-3 p-3 rounded-xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-extrabold text-indigo-950"><i class="fa-regular fa-calendar-days mr-1 text-indigo-600"></i>Lọc khoảng thời gian in:</span>
+                        <label class="inline-flex items-center gap-1">
+                            <span class="text-slate-600 font-semibold">Từ:</span>
+                            <input id="debt-stmt-from-date" type="date" value="${fDate}" class="px-2 py-1 rounded-lg border border-indigo-300 bg-white font-bold text-slate-800">
+                        </label>
+                        <label class="inline-flex items-center gap-1">
+                            <span class="text-slate-600 font-semibold">Đến:</span>
+                            <input id="debt-stmt-to-date" type="date" value="${tDate}" class="px-2 py-1 rounded-lg border border-indigo-300 bg-white font-bold text-slate-800">
+                        </label>
+                        <button type="button" onclick="printPartnerDebtStatement('${p.id}', document.getElementById('debt-stmt-from-date').value, document.getElementById('debt-stmt-to-date').value)" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold">Lọc & Xem Trước</button>
+                        <button type="button" onclick="printPartnerDebtStatement('${p.id}', '', '')" class="px-2.5 py-1 rounded-lg bg-white border border-indigo-300 hover:bg-indigo-100 text-indigo-900 font-bold">Toàn bộ lịch sử</button>
+                    </div>
+                </div>
+            `;
+
+            const renderOrderDetailRows = () => custOrders.map(o => {
+                const oDebt = Math.max(0, (Number(o.total) || 0) - (Number(o.paidAmount) || 0));
+                const oRets = allCustReturns.filter(r => r.sourceOrderId === o.id);
+                const gMap = new Map();
+                (o.items || []).forEach(oi => {
+                    const k = `${(oi.name || '').trim()}|${Number(oi.price) || 0}|${oi.note || ''}`;
+                    if (!gMap.has(k)) gMap.set(k, { name: oi.name, unitPrice: Number(oi.price) || 0, qty: 0, note: oi.note || '' });
+                    gMap.get(k).qty += 1;
+                });
+                const gLines = Array.from(gMap.values());
+                const itemsDetailHtml = gLines.length > 0
+                    ? gLines.map(g => `
+                        <div class="py-0.5 leading-snug">
+                            • <strong>${g.name}</strong> — SL: <strong>${g.qty}</strong> × ${formatDots(g.unitPrice)} đ = <strong class="text-slate-900">${formatDots(g.qty * g.unitPrice)} đ</strong>${g.note ? ` <span class="text-slate-500 italic">(${g.note})</span>` : ''}
+                        </div>
+                    `).join('')
+                    : (oRets.length > 0
+                        ? oRets.map(r => `<div class="text-amber-800 italic">Đã hoàn trả toàn bộ theo phiếu <strong>${r.id}</strong> (${formatDate(r.date)})</div>`).join('')
+                        : '<span class="text-slate-400">—</span>');
+
+                return `
+                    <tr class="align-top">
+                        <td class="border border-slate-400 p-2 whitespace-nowrap">
+                            <div class="font-mono-code font-extrabold text-blue-800">${o.id}</div>
+                            <div class="text-[10px] text-slate-600">${o.timeStr ? o.timeStr + ' • ' : ''}${formatDate(o.date)}</div>
+                        </td>
+                        <td class="border border-slate-400 p-2 text-[11px]">${itemsDetailHtml}</td>
+                        <td class="border border-slate-400 p-2 text-right font-bold whitespace-nowrap">${formatDots(o.total)} đ</td>
+                        <td class="border border-slate-400 p-2 text-right text-emerald-700 font-semibold whitespace-nowrap">${formatDots(o.paidAmount || 0)} đ</td>
+                        <td class="border border-slate-400 p-2 text-right font-extrabold whitespace-nowrap ${oDebt > 0 ? 'text-rose-600' : 'text-emerald-700'}">${oDebt > 0 ? formatDots(oDebt) + ' đ' : '0 đ'}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const renderBatchDetailRows = () => batches.map(b => {
+                const gMap = new Map();
+                (b.items || []).forEach(it => {
+                    const k = `${(it.name || '').trim()}|${Number(it.importPrice) || 0}`;
+                    if (!gMap.has(k)) gMap.set(k, { name: it.name, unitPrice: Math.max(0, Number(it.importPrice) || 0), qty: 0 });
+                    gMap.get(k).qty += 1;
+                });
+                const itemsHtml = Array.from(gMap.values()).map(g => `
+                    <div class="py-0.5 leading-snug">
+                        • <strong>${g.name}</strong> — SL: <strong>${g.qty}</strong> × ${formatDots(g.unitPrice)} đ = <strong>${formatDots(g.qty * g.unitPrice)} đ</strong>
+                    </div>
+                `).join('');
+                return `
+                    <tr class="align-top">
+                        <td class="border border-slate-400 p-2 whitespace-nowrap">
+                            <div class="font-mono-code font-extrabold text-amber-800">${b.batchCode}</div>
+                            <div class="text-[10px] text-slate-600">${formatDate(b.supplierInvoiceDate)}</div>
+                        </td>
+                        <td class="border border-slate-400 p-2 text-[11px]">${itemsHtml}</td>
+                        <td class="border border-slate-400 p-2 text-right font-bold whitespace-nowrap">${formatDots(b.totalAmount)} đ</td>
+                        <td class="border border-slate-400 p-2 text-right text-emerald-700 font-semibold whitespace-nowrap">${formatDots(b.paidAmount)} đ</td>
+                        <td class="border border-slate-400 p-2 text-right font-extrabold whitespace-nowrap ${b.debtAmount > 0 ? 'text-rose-600' : 'text-emerald-700'}">${b.debtAmount > 0 ? formatDots(b.debtAmount) + ' đ' : '0 đ'}</td>
+                    </tr>
+                `;
+            }).join('');
 
             const html = `
-                <div class="p-6 max-w-4xl mx-auto text-slate-900 text-xs space-y-4">
+                <div class="p-4 sm:p-5 max-w-4xl mx-auto text-slate-900 text-xs space-y-4">
+                    ${filterBarHtml}
                     <div class="flex justify-between items-start border-b-2 border-slate-900 pb-3">
                         <div>
-                            <div class="text-base font-black uppercase text-red-700">CÔNG TY TNHH ĐẦU TƯ THƯƠNG MẠI QUỐC TẾ LCL</div>
-                            <div>MST: 2803085903 • Hàm Rồng, TP. Thanh Hóa • MB Bank: 2995577777</div>
+                            <div class="text-base font-black uppercase text-red-700">${COMPANY_INFO.fullName}</div>
+                            <div class="text-[11px] text-slate-700">MST: ${COMPANY_INFO.taxCode} • Hàm Rồng, TP. Thanh Hóa • ${COMPANY_INFO.bankName}: ${COMPANY_INFO.bankAccount}</div>
                         </div>
                         <div class="text-right">
-                            <div class="text-base font-black uppercase">BẢNG ĐỐI CHIẾU CÔNG NỢ</div>
-                            <div>Ngày xuất: <strong>${formatDate(getTodayStr())}</strong></div>
+                            <div class="text-base font-black uppercase">BẢNG ĐỐI CHIẾU CÔNG NỢ CHI TIẾT</div>
+                            <div class="text-[11px]">Kỳ đối chiếu: <strong>${periodLabel}</strong></div>
+                            <div class="text-[10px] text-slate-600">Ngày in: <strong>${formatDate(getTodayStr())}</strong></div>
                         </div>
                     </div>
 
-                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-300 grid grid-cols-2 gap-2">
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-300 grid grid-cols-1 sm:grid-cols-2 gap-2">
                         <div>
                             <div>Đối tác: <strong class="text-sm">${p.name}</strong></div>
                             <div>SĐT: <strong>${p.phone || '—'}</strong> • MST: <strong>${p.tax || '—'}</strong></div>
                             <div>Địa chỉ: ${p.address || '—'}</div>
                         </div>
                         <div class="text-right space-y-0.5">
-                            <div>Khách đang nợ LCL: <strong class="text-blue-700">${formatVND(st.receivableDebt)}</strong></div>
-                            <div>LCL đang nợ NCC: <strong class="text-rose-600">${formatVND(st.payableDebt)}</strong></div>
+                            <div>Tổng KH đang nợ LCL (hiện tại): <strong class="text-blue-700">${formatVND(stAll.receivableDebt)}</strong></div>
+                            <div>Tổng LCL đang nợ NCC (hiện tại): <strong class="text-rose-600">${formatVND(stAll.payableDebt)}</strong></div>
                             <div class="pt-1 border-t border-slate-300 font-black">
-                                Số dư cuối kỳ: ${st.netBalance >= 0 ? 'Đối tác nợ LCL ' + formatVND(st.netBalance) : 'LCL nợ đối tác ' + formatVND(Math.abs(st.netBalance))}
+                                Số dư cuối kỳ: ${stAll.netBalance >= 0 ? 'Đối tác nợ LCL ' + formatVND(stAll.netBalance) : 'LCL nợ đối tác ' + formatVND(Math.abs(stAll.netBalance))}
                             </div>
                         </div>
                     </div>
 
-                    ${batches.length > 0 ? `
-                        <div>
-                            <div class="font-extrabold uppercase mb-1">I. Chi Tiết Các Phiếu Nhập Hàng Từ NCC (${batches.length} phiếu)</div>
-                            <table class="w-full border-collapse border border-slate-300 text-xs">
-                                <thead class="bg-slate-100">
-                                    <tr>
-                                        <th class="border border-slate-300 p-1.5 text-left">Số Phiếu / HĐ</th>
-                                        <th class="border border-slate-300 p-1.5 text-center">Ngày HĐ</th>
-                                        <th class="border border-slate-300 p-1.5 text-center">Số Lượng</th>
-                                        <th class="border border-slate-300 p-1.5 text-right">Giá Trị Phiếu</th>
-                                        <th class="border border-slate-300 p-1.5 text-right">Đã Trả</th>
-                                        <th class="border border-slate-300 p-1.5 text-right">Còn Nợ</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${batches.map(b => `
-                                        <tr>
-                                            <td class="border border-slate-300 p-1.5 font-bold">${b.batchCode}</td>
-                                            <td class="border border-slate-300 p-1.5 text-center">${formatDate(b.supplierInvoiceDate)}</td>
-                                            <td class="border border-slate-300 p-1.5 text-center">${b.distinctModels} mã (${b.totalQty} SP)</td>
-                                            <td class="border border-slate-300 p-1.5 text-right">${formatVND(b.totalAmount)}</td>
-                                            <td class="border border-slate-300 p-1.5 text-right">${formatVND(b.paidAmount)}</td>
-                                            <td class="border border-slate-300 p-1.5 text-right font-bold">${formatVND(b.debtAmount)}</td>
-                                        </tr>
-                                    `).join('')}
-                                </tbody>
-                            </table>
-                        </div>
-                    ` : ''}
-
-                    ${suppPays.length > 0 ? `
-                        <div>
-                            <div class="font-extrabold uppercase mb-1">II. Lịch Sử Thanh Toán Cho NCC (${suppPays.length} lần)</div>
-                            <table class="w-full border-collapse border border-slate-300 text-xs">
-                                <thead class="bg-slate-100">
-                                    <tr>
-                                        <th class="border border-slate-300 p-1.5 text-center">Ngày Trả</th>
-                                        <th class="border border-slate-300 p-1.5 text-left">Phiếu Áp Dụng</th>
-                                        <th class="border border-slate-300 p-1.5 text-left">Ghi Chú</th>
-                                        <th class="border border-slate-300 p-1.5 text-right">Số Tiền Trả</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${suppPays.map(pay => `
-                                        <tr>
-                                            <td class="border border-slate-300 p-1.5 text-center">${formatDate(pay.date)}</td>
-                                            <td class="border border-slate-300 p-1.5">${(pay.batchCodes || []).join(', ') || 'Tổng nợ'}</td>
-                                            <td class="border border-slate-300 p-1.5">${pay.note || '—'}</td>
-                                            <td class="border border-slate-300 p-1.5 text-right font-bold">${formatVND(pay.amount)}</td>
-                                        </tr>
-                                    `).join('')}
-                                </tbody>
-                            </table>
-                        </div>
-                    ` : ''}
-
                     ${custOrders.length > 0 ? `
                         <div>
-                            <div class="font-extrabold uppercase mb-1">III. Lịch Sử Xuất Bán Cho Đối Tác (${custOrders.length} đơn)</div>
-                            <table class="w-full border-collapse border border-slate-300 text-xs">
-                                <thead class="bg-slate-100">
+                            <div class="font-extrabold uppercase mb-1 text-blue-900">I. Chi Tiết Lịch Sử Mua Hàng / Xuất Bán Cho Khách Hàng (${custOrders.length} đơn)</div>
+                            <table class="w-full border-collapse border border-slate-400 text-xs">
+                                <thead class="bg-slate-200 text-slate-900">
                                     <tr>
-                                        <th class="border border-slate-300 p-1.5 text-left">Mã Đơn</th>
-                                        <th class="border border-slate-300 p-1.5 text-center">Ngày Bán</th>
-                                        <th class="border border-slate-300 p-1.5 text-right">Tổng Tiền</th>
-                                        <th class="border border-slate-300 p-1.5 text-right">Đã Thu</th>
-                                        <th class="border border-slate-300 p-1.5 text-right">Còn Nợ</th>
+                                        <th class="border border-slate-400 p-1.5 text-left w-28">Mã Đơn / Ngày Giờ</th>
+                                        <th class="border border-slate-400 p-1.5 text-left">Chi Tiết Sản Phẩm (Tên • SL • Đơn Giá • Thành Tiền)</th>
+                                        <th class="border border-slate-400 p-1.5 text-right w-24">Tổng Đơn</th>
+                                        <th class="border border-slate-400 p-1.5 text-right w-24">Đã Thanh Toán</th>
+                                        <th class="border border-slate-400 p-1.5 text-right w-24">Còn Nợ</th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    ${custOrders.map(o => {
-                                        const d = Math.max(0, (Number(o.total) || 0) - (Number(o.paidAmount) || 0));
+                                    ${renderOrderDetailRows()}
+                                    <tr class="bg-slate-100 font-extrabold">
+                                        <td colspan="2" class="border border-slate-400 p-2 text-right">CỘNG MUA HÀNG TRONG KỲ:</td>
+                                        <td class="border border-slate-400 p-2 text-right whitespace-nowrap">${formatDots(periodBought)} đ</td>
+                                        <td class="border border-slate-400 p-2 text-right text-emerald-700 whitespace-nowrap">${formatDots(periodCustPaidOrders)} đ</td>
+                                        <td class="border border-slate-400 p-2 text-right text-rose-600 whitespace-nowrap">${formatDots(periodCustDebt)} đ</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    ` : ''}
+
+                    ${custPays.length > 0 ? `
+                        <div>
+                            <div class="font-extrabold uppercase mb-1 text-emerald-900">II. Lịch Sử Các Lần Khách Hàng Thanh Toán / Trả Nợ (${custPays.length} lần)</div>
+                            <table class="w-full border-collapse border border-slate-400 text-xs">
+                                <thead class="bg-emerald-50">
+                                    <tr>
+                                        <th class="border border-slate-400 p-1.5 text-center w-28">Ngày / Giờ Thu</th>
+                                        <th class="border border-slate-400 p-1.5 text-left w-36">Mã Phiếu / Đơn Áp Dụng</th>
+                                        <th class="border border-slate-400 p-1.5 text-left">Ghi Chú Thanh Toán</th>
+                                        <th class="border border-slate-400 p-1.5 text-right w-28">Số Tiền Đã Thu</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${custPays.map(cp => `
+                                        <tr>
+                                            <td class="border border-slate-400 p-1.5 text-center whitespace-nowrap">${cp.timeStr ? cp.timeStr + ' ' : ''}${formatDate(cp.date)}</td>
+                                            <td class="border border-slate-400 p-1.5 font-mono-code">${cp.id}${(cp.orderIds || []).length ? `<div class="text-[10px] text-slate-600">${cp.orderIds.join(', ')}</div>` : ''}</td>
+                                            <td class="border border-slate-400 p-1.5">${cp.note || '—'}</td>
+                                            <td class="border border-slate-400 p-1.5 text-right font-bold text-emerald-700 whitespace-nowrap">${formatDots(cp.amount)} đ</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    ` : ''}
+
+                    ${custReturns.length > 0 ? `
+                        <div>
+                            <div class="font-extrabold uppercase mb-1 text-amber-900">III. Lịch Sử Khách Hàng Đổi / Trả Lại Sản Phẩm (${custReturns.length} phiếu)</div>
+                            <table class="w-full border-collapse border border-slate-400 text-xs">
+                                <thead class="bg-amber-50">
+                                    <tr>
+                                        <th class="border border-slate-400 p-1.5 text-left w-28">Mã Phiếu / Ngày</th>
+                                        <th class="border border-slate-400 p-1.5 text-left w-24">Đơn Gốc</th>
+                                        <th class="border border-slate-400 p-1.5 text-left">Chi Tiết Sản Phẩm Trả Lại / Thu Cũ</th>
+                                        <th class="border border-slate-400 p-1.5 text-right w-28">Giá Trị Trả Lại</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${custReturns.map(r => {
+                                        const rVal = (r.returnedItems || []).reduce((ss, ri) => ss + Math.max(0, (Number(ri.soldPrice || ri.price) || 0) - (Number(ri.fee) || 0)), 0);
+                                        const detailHtml = (r.returnedItems || []).map(ri => `<div>• <strong>${ri.name}</strong> — Giá bán: ${formatDots(ri.soldPrice || ri.price || 0)} đ${Number(ri.fee) > 0 ? ` (Khấu hao -${formatDots(ri.fee)} đ)` : ''}</div>`).join('')
+                                            + (r.tradeInItems || []).map(ti => `<div>• [Thu cũ] <strong>${ti.name}</strong> — ${formatDots(ti.price || 0)} đ</div>`).join('');
                                         return `
-                                            <tr>
-                                                <td class="border border-slate-300 p-1.5 font-bold">${o.id}</td>
-                                                <td class="border border-slate-300 p-1.5 text-center">${formatDate(o.date)}</td>
-                                                <td class="border border-slate-300 p-1.5 text-right">${formatVND(o.total)}</td>
-                                                <td class="border border-slate-300 p-1.5 text-right">${formatVND(o.paidAmount)}</td>
-                                                <td class="border border-slate-300 p-1.5 text-right font-bold">${formatVND(d)}</td>
+                                            <tr class="align-top">
+                                                <td class="border border-slate-400 p-1.5 whitespace-nowrap">
+                                                    <div class="font-mono-code font-bold text-indigo-800">${r.id}</div>
+                                                    <div class="text-[10px] text-slate-600">${r.timeStr ? r.timeStr + ' ' : ''}${formatDate(r.date)}</div>
+                                                </td>
+                                                <td class="border border-slate-400 p-1.5 font-mono-code text-blue-800">${r.sourceOrderId || '—'}</td>
+                                                <td class="border border-slate-400 p-1.5 text-[11px]">${detailHtml || '—'}${r.reason ? `<div class="text-[10px] italic text-slate-600">Lý do: ${r.reason}</div>` : ''}</td>
+                                                <td class="border border-slate-400 p-1.5 text-right font-bold text-amber-800 whitespace-nowrap">-${formatDots(rVal)} đ</td>
                                             </tr>
                                         `;
                                     }).join('')}
@@ -4643,21 +4767,103 @@
                         </div>
                     ` : ''}
 
+                    ${batches.length > 0 ? `
+                        <div>
+                            <div class="font-extrabold uppercase mb-1 text-amber-900">IV. Chi Tiết Các Phiếu Nhập Hàng Từ NCC (${batches.length} phiếu)</div>
+                            <table class="w-full border-collapse border border-slate-400 text-xs">
+                                <thead class="bg-slate-200 text-slate-900">
+                                    <tr>
+                                        <th class="border border-slate-400 p-1.5 text-left w-28">Số Phiếu / Ngày HĐ</th>
+                                        <th class="border border-slate-400 p-1.5 text-left">Chi Tiết Sản Phẩm (Tên • SL • Đơn Giá • Thành Tiền)</th>
+                                        <th class="border border-slate-400 p-1.5 text-right w-24">Giá Trị Phiếu</th>
+                                        <th class="border border-slate-400 p-1.5 text-right w-24">Đã Trả NCC</th>
+                                        <th class="border border-slate-400 p-1.5 text-right w-24">Còn Nợ NCC</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${renderBatchDetailRows()}
+                                    <tr class="bg-slate-100 font-extrabold">
+                                        <td colspan="2" class="border border-slate-400 p-2 text-right">CỘNG NHẬP HÀNG TRONG KỲ:</td>
+                                        <td class="border border-slate-400 p-2 text-right whitespace-nowrap">${formatDots(periodSupplied)} đ</td>
+                                        <td class="border border-slate-400 p-2 text-right text-emerald-700 whitespace-nowrap">${formatDots(periodSuppPaidBatches)} đ</td>
+                                        <td class="border border-slate-400 p-2 text-right text-rose-600 whitespace-nowrap">${formatDots(periodSuppDebt)} đ</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    ` : ''}
+
+                    ${suppPays.length > 0 ? `
+                        <div>
+                            <div class="font-extrabold uppercase mb-1">V. Lịch Sử Thanh Toán Cho NCC (${suppPays.length} lần)</div>
+                            <table class="w-full border-collapse border border-slate-400 text-xs">
+                                <thead class="bg-slate-100">
+                                    <tr>
+                                        <th class="border border-slate-400 p-1.5 text-center w-28">Ngày / Giờ Trả</th>
+                                        <th class="border border-slate-400 p-1.5 text-left w-36">Phiếu Áp Dụng</th>
+                                        <th class="border border-slate-400 p-1.5 text-left">Ghi Chú</th>
+                                        <th class="border border-slate-400 p-1.5 text-right w-28">Số Tiền Trả</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${suppPays.map(pay => `
+                                        <tr>
+                                            <td class="border border-slate-400 p-1.5 text-center whitespace-nowrap">${pay.timeStr ? pay.timeStr + ' ' : ''}${formatDate(pay.date)}</td>
+                                            <td class="border border-slate-400 p-1.5 font-mono-code">${(pay.batchCodes || []).join(', ') || 'Tổng nợ'}</td>
+                                            <td class="border border-slate-400 p-1.5">${pay.note || '—'}</td>
+                                            <td class="border border-slate-400 p-1.5 text-right font-bold whitespace-nowrap">${formatDots(pay.amount)} đ</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    ` : ''}
+
+                    ${suppReturns.length > 0 ? `
+                        <div>
+                            <div class="font-extrabold uppercase mb-1 text-amber-900">VI. Lịch Sử Trả Hàng Cho NCC (${suppReturns.length} phiếu)</div>
+                            <table class="w-full border-collapse border border-slate-400 text-xs">
+                                <thead class="bg-amber-50">
+                                    <tr>
+                                        <th class="border border-slate-400 p-1.5 text-left w-28">Mã Phiếu / Ngày</th>
+                                        <th class="border border-slate-400 p-1.5 text-left">Chi Tiết Sản Phẩm Đã Trả NCC</th>
+                                        <th class="border border-slate-400 p-1.5 text-right w-28">Giá Trị Trừ Nợ</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${suppReturns.map(sr => `
+                                        <tr class="align-top">
+                                            <td class="border border-slate-400 p-1.5 whitespace-nowrap">
+                                                <div class="font-mono-code font-bold text-amber-800">${sr.code}</div>
+                                                <div class="text-[10px] text-slate-600">${formatDate(sr.date)}</div>
+                                            </td>
+                                            <td class="border border-slate-400 p-1.5 text-[11px]">
+                                                ${(sr.items || []).map(si => `<div>• <strong>${si.name}</strong> — SL: ${si.qty || 1} × ${formatDots(si.returnPrice || si.importPrice || 0)} đ</div>`).join('')}
+                                                ${sr.reason ? `<div class="text-[10px] italic text-slate-600">Lý do: ${sr.reason}</div>` : ''}
+                                            </td>
+                                            <td class="border border-slate-400 p-1.5 text-right font-bold text-emerald-700 whitespace-nowrap">${formatDots(sr.totalAmount)} đ</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    ` : ''}
+
                     <div class="p-3.5 rounded-xl bg-slate-100 border-2 border-slate-400 space-y-1.5 text-xs">
                         <div class="flex flex-wrap justify-between gap-2 font-bold">
-                            <span>Tổng cộng phát sinh đã mua / nhập: <strong>${formatDots(Math.max(st.totalBought, st.totalSupplied))} đ</strong></span>
-                            <span>Tổng đã thanh toán: <strong class="text-emerald-700">${formatDots(Math.max(st.totalPaidByCust, st.totalPaidToSupp))} đ</strong></span>
+                            <span>Tổng cộng phát sinh đã mua / nhập (toàn bộ): <strong>${formatDots(Math.max(stAll.totalBought, stAll.totalSupplied))} đ</strong></span>
+                            <span>Tổng đã thanh toán: <strong class="text-emerald-700">${formatDots(Math.max(stAll.totalPaidByCust, stAll.totalPaidToSupp))} đ</strong></span>
                         </div>
                         <div class="flex flex-wrap justify-between items-center gap-2 pt-1.5 border-t border-slate-300 text-sm font-black">
                             <span>TỔNG CÔNG NỢ CÒN LẠI CẦN THANH TOÁN:</span>
-                            <span class="${st.netBalance >= 0 ? 'text-blue-700' : 'text-rose-700'}">
-                                ${st.netBalance >= 0
-                                    ? `Đối tác còn nợ LCL: ${formatDots(st.netBalance)} đ`
-                                    : `LCL còn nợ Đối tác: ${formatDots(Math.abs(st.netBalance))} đ`}
+                            <span class="${stAll.netBalance >= 0 ? 'text-blue-700' : 'text-rose-700'}">
+                                ${stAll.netBalance >= 0
+                                    ? `Đối tác còn nợ LCL: ${formatDots(stAll.netBalance)} đ`
+                                    : `LCL còn nợ Đối tác: ${formatDots(Math.abs(stAll.netBalance))} đ`}
                             </span>
                         </div>
                         <div class="italic text-slate-700">
-                            Bằng chữ: <strong>${numberToVietnameseWords(Math.abs(st.netBalance))}</strong>
+                            Bằng chữ: <strong>${numberToVietnameseWords(Math.abs(stAll.netBalance))}</strong>
                         </div>
                     </div>
 
@@ -4935,6 +5141,13 @@
                                                 <td class="py-2 px-3"><span onclick="openOrderDetailModal('${o.id}')" class="cursor-pointer font-mono-code font-bold text-blue-700 hover:underline">${o.id}</span><div class="text-[10px] text-slate-400 font-sans">${formatDate(o.date)}</div></td>
                                                 <td class="py-2 px-3 space-y-1">
                                                     ${(() => {
+                                                        const orderRets = (appState.returns || []).filter(r => r.sourceOrderId === o.id);
+                                                        if ((o.items || []).length === 0 && orderRets.length > 0) {
+                                                            return orderRets.map(r => {
+                                                                const rItems = (r.returnedItems || []).map(ri => `• ${ri.name} <span class="text-amber-800 font-semibold">(${formatDots(ri.soldPrice || ri.price || 0)}đ${Number(ri.fee) > 0 ? ', KH -' + formatDots(ri.fee) + 'đ' : ''})</span>`).join('<br>');
+                                                                return `<div class="p-1.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px]"><div class="font-bold text-amber-900">Đã trả hàng ngày ${formatDate(r.date)} (<span onclick="printReturnReceipt('${r.id}')" class="cursor-pointer font-mono-code text-indigo-700 hover:underline">${r.id}</span>)</div><div class="text-slate-700">${rItems}</div></div>`;
+                                                            }).join('');
+                                                        }
                                                         const gMap = new Map();
                                                         (o.items || []).forEach(oi => {
                                                             const k = `${(oi.name || '').trim()}|${Number(oi.price) || 0}|${oi.note || ''}`;
@@ -4953,7 +5166,9 @@
                                                 <td class="py-2 px-3 text-right font-bold">${formatVND(o.total)}</td>
                                                 <td class="py-2 px-3 text-right whitespace-nowrap">
                                                     <div class="font-bold ${debt > 0 ? 'text-rose-600' : 'text-emerald-600'}">${debt > 0 ? formatVND(debt) : 'Đã trả đủ'}</div>
-                                                    <button type="button" onclick="closeModal('modal-customer-debt'); openReturnExchangeForOrder('${o.id}')" class="mt-1 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px]">Trả hàng đơn này</button>
+                                                    ${((o.items || []).length === 0 && (appState.returns || []).some(r => r.sourceOrderId === o.id))
+                                                        ? `<button type="button" onclick="printReturnReceipt('${(appState.returns || []).find(r => r.sourceOrderId === o.id).id}')" class="mt-1 px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[10px]">Đã trả (Xem phiếu)</button>`
+                                                        : `<button type="button" onclick="closeModal('modal-customer-debt'); openReturnExchangeForOrder('${o.id}')" class="mt-1 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px]">Trả hàng đơn này</button>`}
                                                 </td>
                                             </tr>
                                         `;
@@ -5575,7 +5790,7 @@
                 }
             });
 
-            const q = (document.getElementById('inv-search')?.value || '').trim().toLowerCase();
+            const q = stripViTones(document.getElementById('inv-search')?.value || '');
             const cat = document.getElementById('inv-cat-filter')?.value || 'ALL';
             const status = document.getElementById('inv-status-filter')?.value || 'AVAILABLE';
 
@@ -5593,7 +5808,7 @@
                 }
                 if (q) {
                     const supp = appState.customers.find(c => c.id === it.supplierId);
-                    const hay = `${it.name} ${it.serial} ${it.id} ${getItemFullSpecs(it)} ${supp?.name || ''}`.toLowerCase();
+                    const hay = stripViTones(`${it.name} ${it.serial} ${it.id} ${getItemFullSpecs(it)} ${supp?.name || ''}`);
                     if (!hay.includes(q)) return false;
                 }
                 return true;
@@ -5805,15 +6020,19 @@
                                 ${isAdminUser() ? `<div class="text-[10px] text-slate-500">Vốn: ${formatVND(getItemTotalCost(it))}</div>` : ''}
                             </td>
                             <td class="py-3 px-3">${statusBadge}</td>
-                            <td class="py-3 px-3 text-right space-x-1 whitespace-nowrap">
+                            <td class="py-3 px-3 whitespace-nowrap"><div class="flex items-center justify-end gap-1">
                                 ${it.status === 'AVAILABLE'
                                     ? `<button type="button" onclick="sendInventoryGroupToSalesCounter(${gIdx})" title="Lấy hàng từ kho đưa lên bàn quầy Bán Hàng" class="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white font-extrabold text-[10px] inline-flex items-center gap-1 shadow-2xs cursor-pointer"><i class="fa-solid fa-cart-arrow-down"></i> Xuất bán</button>`
-                                    : ''}
-                                <button onclick="printBarcodeLabel('${it.id}')" title="In tem 58x40mm" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px]"><i class="fa-solid fa-barcode"></i></button>
-                                ${it.status === 'AVAILABLE' && qty === 1 ? `<button onclick="openUpgradeModal('${it.id}')" title="Nâng cấp cấu hình" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[10px]">+Nâng cấp</button>` : ''}
-                                <button onclick="openItemModal('${it.id}')" title="Sửa thông tin" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[10px]"><i class="fa-solid fa-pen"></i></button>
-                                ${qty === 1 ? `<button onclick="deleteInventoryItem('${it.id}')" title="Xóa sản phẩm" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[10px]"><i class="fa-solid fa-trash"></i></button>` : ''}
-                            </td>
+                                    : `<span class="w-[68px] shrink-0"></span>`}
+                                <button onclick="printBarcodeLabel('${it.id}')" title="In tem 58x40mm" class="w-7 h-6 inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px]"><i class="fa-solid fa-barcode"></i></button>
+                                ${it.status === 'AVAILABLE'
+                                    ? (qty === 1
+                                        ? `<button onclick="openUpgradeModal('${it.id}')" title="Nâng cấp cấu hình" class="w-[68px] h-6 inline-flex items-center justify-center rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[10px]">+Nâng cấp</button>`
+                                        : `<button onclick="openInventoryGroupModal(${gIdx})" title="Chọn chiếc trong lô để nâng cấp" class="w-[68px] h-6 inline-flex items-center justify-center rounded-lg bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 font-bold text-[10px]">+Nâng cấp</button>`)
+                                    : `<span class="w-[68px] shrink-0"></span>`}
+                                <button onclick="${qty > 1 ? `openInventoryGroupModal(${gIdx})` : `openItemModal('${it.id}')`}" title="${qty > 1 ? 'Mở danh sách lô để sửa' : 'Sửa thông tin'}" class="w-7 h-6 inline-flex items-center justify-center rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[10px]"><i class="fa-solid fa-pen"></i></button>
+                                <button onclick="${qty > 1 ? `openInventoryGroupModal(${gIdx})` : `deleteInventoryItem('${it.id}')`}" title="${qty > 1 ? 'Mở danh sách lô để xóa' : 'Xóa sản phẩm'}" class="w-7 h-6 inline-flex items-center justify-center rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[10px]"><i class="fa-solid fa-trash"></i></button>
+                            </div></td>
                         </tr>
                     `;
                 }).join('');
@@ -5992,9 +6211,13 @@
                                     const supp = appState.customers.find(c => c.id === u.supplierId);
                                     const cust = appState.customers.find(c => c.id === u.customerId);
                                     const importTimeLabel = `${formatDate(u.importDate)}${u.importTime ? ' • ' + u.importTime : ''}`;
+                                    const batchCodeToOpen = (u.importBatchCode || '').trim() || `PN-${(u.supplierInvoiceDate || u.importDate || getTodayStr()).replace(/-/g, '')}-01`;
+                                    const safeBatchEsc = batchCodeToOpen.replace(/'/g, "\\'");
                                     const labelHtml = row.isLot
-                                        ? `<div class="font-bold text-slate-900">Lô hàng không Serial <span class="font-mono-code text-[11px] text-indigo-700">(${u.importBatchCode || u.id})</span></div>`
-                                        : `<div class="font-mono-code font-bold text-blue-700">${formatSerialDisplay(u)}</div>`;
+                                        ? `<div onclick="${u.supplierId ? `openImportBatchDetailModal('${u.supplierId}', '${safeBatchEsc}')` : `openItemTimelineModal('${u.id}')`}" title="Bấm để mở chi tiết phiếu nhập ${batchCodeToOpen}" class="cursor-pointer group">
+                                            <div class="font-bold text-slate-900 group-hover:text-indigo-700">Lô hàng không Serial <span class="font-mono-code text-[11px] text-indigo-700 group-hover:underline">(${u.importBatchCode || batchCodeToOpen}) <i class="fa-solid fa-up-right-from-square text-[9px] ml-0.5"></i></span></div>
+                                           </div>`
+                                        : `<div onclick="${u.supplierId ? `openImportBatchDetailModal('${u.supplierId}', '${safeBatchEsc}')` : `openItemTimelineModal('${u.id}')`}" title="Bấm để mở chi tiết phiếu nhập ${batchCodeToOpen}" class="cursor-pointer font-mono-code font-bold text-blue-700 hover:underline">${formatSerialDisplay(u)}</div>`;
 
                                     const statusHtml = u.status === 'AVAILABLE'
                                         ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-[11px] whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>Sẵn bán</span>`
@@ -6015,7 +6238,7 @@
                                             </td>
                                             <td class="py-3 px-3 whitespace-nowrap">${statusHtml}</td>
                                             <td class="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
-                                                ${u.status === 'AVAILABLE' ? `<button type="button" onclick="closeModal('modal-item-timeline'); sendStockItemToSalesCart('${u.id}')" class="px-2 py-1 rounded bg-red-600 hover:bg-red-700 text-white font-extrabold text-[10px] cursor-pointer"><i class="fa-solid fa-cart-arrow-down mr-0.5"></i>Xuất bán</button>` : ''}
+                                                ${u.status === 'AVAILABLE' ? `<button type="button" onclick="closeModal('modal-item-timeline'); sendStockItemToSalesCart('${u.id}', ${JSON.stringify(row.units.filter(x => x.status === 'AVAILABLE').map(x => x.id)).replace(/"/g, "'")})" class="px-2 py-1 rounded bg-red-600 hover:bg-red-700 text-white font-extrabold text-[10px] cursor-pointer"><i class="fa-solid fa-cart-arrow-down mr-0.5"></i>Xuất bán</button>` : ''}
                                                 <button type="button" onclick="openItemTimelineModal('${u.id}')" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px]">Truy vấn</button>
                                                 <button type="button" onclick="openEditInventoryLot(${rIdx})" class="px-2 py-1 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[10px]">${row.isLot && qty > 1 ? 'Sửa cả lô' : 'Sửa'}</button>
                                                 ${row.isLot && qty > 1
@@ -6046,6 +6269,7 @@
             const row = (window._activeGroupSubRows || [])[rIdx];
             if (!row) return;
             window._editingLotUnitIds = row.isLot && row.units.length > 1 ? row.units.map(u => u.id) : null;
+            window._fromOpenEditInventoryLot = Boolean(window._editingLotUnitIds);
             closeModal('modal-item-timeline');
             openItemModal(row.sample.id);
             if (window._editingLotUnitIds) {
@@ -6545,7 +6769,8 @@
                 else impWrap.classList.remove('hidden');
             }
 
-            if (!editId) window._editingLotUnitIds = null;
+            if (!window._fromOpenEditInventoryLot) window._editingLotUnitIds = null;
+            window._fromOpenEditInventoryLot = false;
             const qtyInp = document.getElementById('item-qty');
             const qtyEditHint = document.getElementById('item-qty-edit-hint');
             if (qtyInp) {
@@ -6663,7 +6888,8 @@
             const importDate = document.getElementById('item-import-date').value || getTodayStr();
             const supplierInvoiceDate = document.getElementById('item-supp-invoice-date')?.value || importDate;
             const rawBatchCode = (document.getElementById('item-import-batch-code')?.value || '').trim();
-            const importBatchCode = rawBatchCode || generateImportBatchCode(supplierInvoiceDate);
+            const existingItemForBatch = editId ? appState.items.find(i => i.id === editId) : null;
+            const importBatchCode = rawBatchCode || (existingItemForBatch && existingItemForBatch.importBatchCode) || generateImportBatchCode(supplierInvoiceDate);
             const cpu = (document.getElementById('item-cpu').value || '').trim();
             const ram = (document.getElementById('item-ram').value || '').trim();
             const ssd = (document.getElementById('item-ssd').value || '').trim();
@@ -7033,7 +7259,7 @@
             const dateInp = document.getElementById('sale-date-input');
             if (dateInp && !dateInp.value) dateInp.value = getTodayStr();
 
-            const q = (document.getElementById('sales-item-search')?.value || '').trim().toLowerCase();
+            const q = stripViTones(document.getElementById('sales-item-search')?.value || '');
 
             // Gom nhóm các sản phẩm cùng loại (cùng tên + đơn giá bán) để không liệt kê hàng trăm dòng trùng nhau
             const groupMap = new Map();
@@ -7062,7 +7288,7 @@
                 .filter(g => {
                     if (!q) return true;
                     const it = g.sample;
-                    const hay = `${it.name} ${getItemFullSpecs(it)} ${g.units.map(u => `${u.serial || ''} ${u.id}`).join(' ')}`.toLowerCase();
+                    const hay = stripViTones(`${it.name} ${getItemFullSpecs(it)} ${g.units.map(u => `${u.serial || ''} ${u.id}`).join(' ')}`);
                     return hay.includes(q);
                 });
 
@@ -7561,6 +7787,22 @@
                             </td>
                             <td class="py-3 px-3 align-top space-y-1">
                                 ${(() => {
+                                    const orderRets = (appState.returns || []).filter(r => r.sourceOrderId === o.id);
+                                    if ((o.items || []).length === 0 && orderRets.length > 0) {
+                                        return orderRets.map(r => {
+                                            const rItems = (r.returnedItems || []).map(ri => `• ${ri.name} <span class="font-semibold text-amber-800">(${formatDots(ri.soldPrice || ri.price || 0)}đ${Number(ri.fee) > 0 ? ', KH -' + formatDots(ri.fee) + 'đ' : ''})</span>`).join('<br>');
+                                            return `
+                                                <div class="p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] space-y-0.5">
+                                                    <div class="font-extrabold text-amber-900">
+                                                        <i class="fa-solid fa-rotate-left mr-1"></i>Đã hoàn trả —
+                                                        <span onclick="printReturnReceipt('${r.id}')" class="cursor-pointer font-mono-code text-indigo-700 hover:underline">${r.id}</span>
+                                                        <span class="font-normal text-slate-600">(${formatDate(r.date)})</span>
+                                                    </div>
+                                                    <div class="text-slate-700 leading-snug">${rItems || 'Khách đã trả lại toàn bộ đơn hàng'}</div>
+                                                </div>
+                                            `;
+                                        }).join('');
+                                    }
                                     const gMap = new Map();
                                     (o.items || []).forEach(oi => {
                                         const k = `${(oi.name || '').trim().toLowerCase()}__${Number(oi.price) || 0}__${(oi.note || '').trim()}`;
@@ -7588,7 +7830,9 @@
                             </td>
                             <td class="py-3 px-3 align-top text-right space-x-1 whitespace-nowrap">
                                 <button onclick="openOrderDetailModal('${o.id}')" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px]">NCC/Lãi</button>
-                                <button onclick="openReturnExchangeForOrder('${o.id}')" class="px-2 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold text-[10px]">Trả / Đổi</button>
+                                ${((o.items || []).length === 0 && (appState.returns || []).some(r => r.sourceOrderId === o.id))
+                                    ? `<button onclick="printReturnReceipt('${(appState.returns || []).find(r => r.sourceOrderId === o.id).id}')" class="px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[10px]">Đã trả</button>`
+                                    : `<button onclick="openReturnExchangeForOrder('${o.id}')" class="px-2 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 font-bold text-[10px]">Trả / Đổi</button>`}
                                 <button onclick="openEditOrderModal('${o.id}')" class="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold text-[10px]">Sửa</button>
                                 <button onclick="openInvoicePrintPreview('${o.id}')" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold text-[10px]">In HĐ</button>
                                 <button onclick="deleteSaleOrder('${o.id}')" title="Xóa đơn hàng & hoàn kho" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[10px]"><i class="fa-solid fa-trash"></i></button>
@@ -9135,10 +9379,19 @@
             }
 
             const orderDebt = Math.max(0, (Number(order.total) || 0) - (Number(order.paidAmount) || 0));
+            const custObjForDebt = appState.customers.find(c => c.id === order.customerId);
+            const totalCustStats = custObjForDebt ? getPartnerLedgerStats(custObjForDebt) : { receivableDebt: orderDebt };
+            const unpaidOrdersCount = custObjForDebt
+                ? appState.orders.filter(xo => xo.customerId === custObjForDebt.id && Math.max(0, (Number(xo.total) || 0) - (Number(xo.paidAmount) || 0)) > 0).length
+                : (orderDebt > 0 ? 1 : 0);
             if (debtBadge) {
-                debtBadge.innerHTML = orderDebt > 0
-                    ? `<span class="text-rose-600">Đơn gốc đang còn nợ: ${formatVND(orderDebt)}</span>`
-                    : `<span class="text-emerald-700">Đơn gốc đã thanh toán đủ</span>`;
+                const thisOrdTxt = orderDebt > 0
+                    ? `<span class="text-rose-600">Đơn gốc đang nợ: <strong>${formatVND(orderDebt)}</strong></span>`
+                    : `<span class="text-emerald-700">Đơn gốc đã trả đủ</span>`;
+                const totalTxt = totalCustStats.receivableDebt > orderDebt
+                    ? ` • <span class="text-purple-800">Tổng nợ KH (${unpaidOrdersCount} đơn): <strong>${formatVND(totalCustStats.receivableDebt)}</strong></span>`
+                    : '';
+                debtBadge.innerHTML = thisOrdTxt + totalTxt;
             }
 
             const items = order.items || [];
@@ -13531,7 +13784,9 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
                     <td class="border border-slate-400 py-2 px-1.5 text-center">${String(idx + 1).padStart(2, '0')}</td>
                     <td class="border border-slate-400 py-2 px-2.5">
                         <div class="font-bold leading-snug">${line.name}</div>
-                        ${line.subDesc ? `<div class="text-[10px] text-slate-600 mt-0.5 leading-snug">${line.subDesc}</div>` : ''}
+                        ${line.subDesc ? (line.isCombo
+                            ? `<div class="text-[10px] text-slate-700 mt-1 space-y-0.5 leading-snug">${String(line.subDesc).split(' / ').map(s => s.trim()).filter(Boolean).map(s => `<div>• ${s}</div>`).join('')}</div>`
+                            : `<div class="text-[10px] text-slate-600 mt-0.5 leading-snug">${line.subDesc}</div>`) : ''}
                     </td>
                     <td class="border border-slate-400 py-2 px-1.5 text-center whitespace-nowrap font-bold">${String(line.qty).padStart(2, '0')}</td>
                     <td class="border border-slate-400 py-2 px-2 text-right whitespace-nowrap">${formatDots(line.price)} đ</td>
@@ -14850,43 +15105,53 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
     });
   }
 
-  // 2. HÀM LẤY HÀNG TỪ KHO ĐƯA LÊN BÀN QUẦY BÁN HÀNG
-  window.sendStockItemToSalesCart = function (itemId) {
+  // 2. HÀM LẤY HÀNG TỪ KHO ĐƯA LÊN BÀN QUẦY BÁN HÀNG (GHIM ĐÍCH DANH LÔ / NCC ĐÃ CHỌN)
+  window.sendStockItemToSalesCart = function (itemId, specificLotIds = null) {
     const st = (typeof appState !== 'undefined' && appState) ? appState : {};
     const it = (st.items || []).find(x => x.id === itemId);
     if (!it || it.status !== 'AVAILABLE') {
       if (typeof showToast === 'function') showToast('Sản phẩm này không còn ở trạng thái sẵn bán!', 'warning');
       return;
     }
+    const lockedIds = Array.isArray(specificLotIds) && specificLotIds.length > 0
+      ? specificLotIds.filter(uid => (st.items || []).some(x => x.id === uid && x.status === 'AVAILABLE'))
+      : [it.id];
+    const supp = (st.customers || []).find(c => c.id === it.supplierId);
+    const suppLabel = supp ? supp.name : '';
+
     if (typeof switchTab === 'function') switchTab('sales');
     setTimeout(() => {
-      if (typeof addItemToSalesCart === 'function') {
-        addItemToSalesCart(it.id);
-      } else if (typeof salesCart !== 'undefined' && Array.isArray(salesCart)) {
+      if (typeof salesCart !== 'undefined' && Array.isArray(salesCart)) {
         const gKey = `${(it.name || '').trim().toLowerCase()}__${Number(it.sellPrice) || 0}`;
-        const sameUnits = (st.items || []).filter(x => x.status === 'AVAILABLE' && `${(x.name || '').trim().toLowerCase()}__${Number(x.sellPrice) || 0}` === gKey);
-        const existIdx = salesCart.findIndex(c => c.itemId === it.id || c.groupKey === gKey);
+        const lockedKey = `${gKey}__SUPP_${it.supplierId || 'NONE'}__${it.importBatchCode || it.id}`;
+        const existIdx = salesCart.findIndex(c => c.lockedLotKey === lockedKey);
         if (existIdx !== -1) {
-          salesCart[existIdx].qty = Math.min(sameUnits.length || 1, (salesCart[existIdx].qty || 1) + 1);
+          salesCart[existIdx].qty = Math.min(lockedIds.length, (salesCart[existIdx].qty || 1) + 1);
+          salesCart[existIdx].specificUnitIds = lockedIds;
+          salesCart[existIdx].maxQty = lockedIds.length;
         } else {
           salesCart.push({
             groupKey: gKey,
+            lockedLotKey: lockedKey,
             itemId: it.id,
+            specificUnitIds: lockedIds,
             name: it.name,
             specsText: typeof getItemFullSpecs === 'function' ? getItemFullSpecs(it) : '',
-            serial: sameUnits.length === 1 ? (it.serial || '') : '',
+            serial: lockedIds.length === 1 ? (it.serial || '') : '',
             qty: 1,
-            maxQty: sameUnits.length || 1,
+            maxQty: lockedIds.length,
             price: Number(it.sellPrice) || 0,
             warrantyMonths: it.custWarrantyMonths != null ? Number(it.custWarrantyMonths) : 12,
-            note: '',
+            note: suppLabel ? `Lô NCC: ${suppLabel}` : '',
             showNote: true
           });
         }
         if (typeof renderSalesTab === 'function') renderSalesTab();
+      } else if (typeof addItemToSalesCart === 'function') {
+        addItemToSalesCart(it.id);
       }
       if (typeof showToast === 'function') {
-        showToast(`Đã lấy "${it.name}" từ kho đưa lên bàn quầy Bán Hàng!`);
+        showToast(`Đã lấy "${it.name}"${suppLabel ? ' (NCC: ' + suppLabel + ')' : ''} đưa lên bàn quầy Bán Hàng!`);
       }
     }, 60);
   };
@@ -14902,7 +15167,7 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
       if (typeof showToast === 'function') showToast('Sản phẩm này đã hết hàng sẵn bán!', 'warning');
       return;
     }
-    window.sendStockItemToSalesCart(availUnits[0].id);
+    window.sendStockItemToSalesCart(availUnits[0].id, availUnits.map(u => u.id));
   };
 
   // 3. Liên kết ngày hẹn thanh toán công nợ trên bảng KH & NCC
@@ -15853,7 +16118,7 @@ Dữ liệu hiện tại của App LCL: ${this.buildAppContextSnapshot()}`;
       if (!pill) {
         pill = document.createElement('span');
         pill.id = 'lcl-draft-pill-' + key;
-        pill.className = 'lcl-draft-pill ml-2';
+        pill.className = 'lcl-draft-pill inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold';
         host.appendChild(pill);
       }
       pill.innerHTML = `<i class="fa-solid fa-floppy-disk"></i><span>Đã lưu ${cfg.label} (${draft._savedAt})</span><button type="button" class="lcl-draft-clear-btn" onclick="LCLAutoDraft.clear('${key}', true); if(typeof showToast==='function') showToast('Đã xóa bản nháp!');">Xóa nháp</button>`;
@@ -17437,93 +17702,86 @@ Dữ liệu hiện tại của App LCL: ${this.buildAppContextSnapshot()}`;
         renderedComboIds.add(r.comboGroupId);
         const members = q.items.filter(x => x.comboGroupId === r.comboGroupId);
         const comboPrice = Number(members[0]?.comboTotalPrice ?? members[0]?.price) || 0;
-        const rowSpan = members.length + 1;
-
+        const maxWarr = members.reduce((m, x) => x.warranty || m, '36 tháng');
         sttCounter++;
-        tbodyHtml += `
-          <tr class="bg-slate-50">
-            <td rowspan="${rowSpan}" class="border border-slate-400 p-2 text-center font-bold align-top">${sttCounter}</td>
-            ${includeImg ? `<td rowspan="${rowSpan}" class="border border-slate-400 p-1.5 text-center align-middle"><img src="${r.imageUrl || 'https://placehold.co/80x60/f1f5f9/64748b?text=PC'}" onerror="this.src='https://placehold.co/80x60/f1f5f9/64748b?text=PC'" class="w-12 h-10 object-cover rounded mx-auto border border-slate-200"></td>` : ''}
-            <td class="border border-slate-400 p-2 font-extrabold text-red-700 uppercase">${r.comboTitle || 'BỘ PC LẮP RÁP TRỌN GÓI LCL'}</td>
-            <td class="border border-slate-400 p-2 text-center font-bold whitespace-nowrap">1 Bộ</td>
-            <td rowspan="${rowSpan}" class="border border-slate-400 p-2 text-right font-bold whitespace-nowrap align-middle">${formatDots(comboPrice)} đ</td>
-            <td rowspan="${rowSpan}" class="border border-slate-400 p-2 text-right font-extrabold text-red-700 whitespace-nowrap align-middle">${formatDots(comboPrice)} đ</td>
-            <td class="border border-slate-400 p-2 text-center font-bold text-slate-600 whitespace-nowrap">Theo linh kiện</td>
-            <td class="border border-slate-400 p-2 italic text-slate-600">Lắp ráp hoàn chỉnh & cài đặt miễn phí</td>
-          </tr>
-        `;
-        members.forEach((m, mIdx) => {
-          tbodyHtml += `
-            <tr>
-              <td class="border border-slate-400 py-1.5 px-3 font-semibold text-slate-800"><span class="inline-block w-6 text-slate-500 font-mono-code">${sttCounter}.${mIdx + 1}</span> ${m.name}</td>
-              <td class="border border-slate-400 py-1.5 px-2 text-center whitespace-nowrap">${m.qty || 1}</td>
-              <td class="border border-slate-400 py-1.5 px-2 text-center whitespace-nowrap font-semibold">${m.warranty || '12 Tháng'}</td>
-              <td class="border border-slate-400 py-1.5 px-2 text-slate-700">${m.note || ''}</td>
-            </tr>
-          `;
-        });
-      } else {
-        sttCounter++;
+        const descLines = members.map(m => `<div>- ${m.name}${m.note ? ` <span class="text-slate-600">(${m.note})</span>` : ''}</div>`).join('');
         tbodyHtml += `
           <tr>
-            <td class="border border-slate-400 p-2 text-center">${sttCounter}</td>
-            ${includeImg ? `<td class="border border-slate-400 p-1.5 text-center"><img src="${r.imageUrl || 'https://placehold.co/80x60/f1f5f9/64748b?text=LCL'}" onerror="this.src='https://placehold.co/80x60/f1f5f9/64748b?text=LCL'" class="w-12 h-10 object-cover rounded mx-auto border border-slate-200"></td>` : ''}
-            <td class="border border-slate-400 p-2 font-bold">${r.name}</td>
-            <td class="border border-slate-400 p-2 text-center whitespace-nowrap">${r.qty}</td>
-            <td class="border border-slate-400 p-2 text-right whitespace-nowrap">${formatDots(r.price)} đ</td>
-            <td class="border border-slate-400 p-2 text-right font-bold whitespace-nowrap">${formatDots(r.qty * r.price)} đ</td>
-            <td class="border border-slate-400 p-2 text-center whitespace-nowrap">${r.warranty}</td>
-            <td class="border border-slate-400 p-2">${r.note || ''}</td>
+            <td class="border border-slate-500 p-2 text-center font-bold align-middle">${sttCounter}</td>
+            ${includeImg ? `<td class="border border-slate-500 p-1.5 text-center align-middle"><img src="${r.imageUrl || 'https://placehold.co/120x100/f1f5f9/64748b?text=PC'}" onerror="this.src='https://placehold.co/120x100/f1f5f9/64748b?text=PC'" class="w-24 h-20 object-contain mx-auto"></td>` : ''}
+            <td class="border border-slate-500 p-2 align-top leading-snug">
+              <div class="font-extrabold text-slate-900">${r.comboTitle || 'Bộ máy vi tính:'}</div>
+              <div class="italic text-slate-700 text-[11px] mb-1">Thông tin sản phẩm:</div>
+              <div class="space-y-0.5 text-[11px] text-slate-900">${descLines}</div>
+            </td>
+            <td class="border border-slate-500 p-2 text-right font-semibold whitespace-nowrap align-middle">${formatDots(comboPrice)}</td>
+            <td class="border border-slate-500 p-2 text-center whitespace-nowrap align-middle">Bộ</td>
+            <td class="border border-slate-500 p-2 text-center font-bold whitespace-nowrap align-middle">1</td>
+            <td class="border border-slate-500 p-2 text-right font-extrabold text-slate-900 whitespace-nowrap align-middle">${formatDots(comboPrice)}</td>
+            <td class="border border-slate-500 p-2 text-center whitespace-nowrap align-middle">${maxWarr}</td>
+          </tr>
+        `;
+      } else {
+        sttCounter++;
+        const isFree = Number(r.price) <= 0;
+        const unitLabel = /bộ|pc/i.test(r.name || '') ? 'Bộ' : 'C';
+        tbodyHtml += `
+          <tr>
+            <td class="border border-slate-500 p-2 text-center font-bold align-middle">${sttCounter}</td>
+            ${includeImg ? `<td class="border border-slate-500 p-1.5 text-center align-middle"><img src="${r.imageUrl || 'https://placehold.co/120x100/f1f5f9/64748b?text=LCL'}" onerror="this.src='https://placehold.co/120x100/f1f5f9/64748b?text=LCL'" class="w-24 h-20 object-contain mx-auto"></td>` : ''}
+            <td class="border border-slate-500 p-2 align-middle leading-snug">
+              <div class="font-bold text-slate-900">${r.name}</div>
+              ${r.note ? `<div class="text-[11px] text-slate-700 mt-0.5">${r.note}</div>` : ''}
+            </td>
+            <td class="border border-slate-500 p-2 text-right font-semibold whitespace-nowrap align-middle">${isFree ? 'KM' : formatDots(r.price)}</td>
+            <td class="border border-slate-500 p-2 text-center whitespace-nowrap align-middle">${unitLabel}</td>
+            <td class="border border-slate-500 p-2 text-center font-bold whitespace-nowrap align-middle">${r.qty}</td>
+            <td class="border border-slate-500 p-2 text-right font-extrabold text-slate-900 whitespace-nowrap align-middle">${isFree ? 'KM' : formatDots(r.qty * r.price)}</td>
+            <td class="border border-slate-500 p-2 text-center whitespace-nowrap align-middle">${isFree ? '' : (r.warranty || '')}</td>
           </tr>
         `;
       }
     });
 
-    const totalColspan = includeImg ? 5 : 4;
+    const totalColspan = includeImg ? 6 : 5;
     const standardHtml = `
       <div class="max-w-4xl mx-auto p-4 bg-white text-slate-900 text-xs">
         ${getPrintCompanyHeaderHtml()}
-        <div class="text-center mb-4">
-          <h2 class="text-lg font-extrabold text-red-700 uppercase">BẢNG BÁO GIÁ SẢN PHẨM & GIẢI PHÁP CÔNG NGHỆ</h2>
-          <div>Số báo giá: <strong>${q.id}</strong> • Ngày: <strong>${formatDate(q.date)}</strong> • Hiệu lực: <strong>${q.validDays} ngày</strong></div>
+        <div class="text-center mb-2">
+          <h2 class="text-lg font-extrabold text-slate-900 uppercase tracking-tight">BẢNG BÁO GIÁ MÁY VI TÍNH</h2>
         </div>
-        <table class="w-full border-collapse border border-slate-400 mb-3 text-xs">
-          <tr>
-            <td class="border border-slate-400 p-2 w-3/5"><strong>Kính gửi:</strong> ${q.customerName}</td>
-            <td class="border border-slate-400 p-2 w-2/5"><strong>Điện thoại:</strong> ${q.customerPhone || '—'}</td>
-          </tr>
-          <tr>
-            <td class="border border-slate-400 p-2" colspan="2"><strong>Địa chỉ khách hàng:</strong> ${q.customerAddress || '—'}</td>
-          </tr>
-        </table>
-        <table class="w-full border-collapse border border-slate-400 text-xs">
-          <thead class="bg-red-700 text-white">
+        <div class="text-right italic text-[11px] text-slate-700 mb-2">Thanh Hoá, ngày ${formatDate(q.date)}</div>
+        <div class="mb-2 text-[11px] leading-relaxed">
+          <div class="font-bold underline">Kính gửi: ${q.customerName}${q.customerPhone ? ` — SĐT: ${q.customerPhone}` : ''}</div>
+          ${q.customerAddress ? `<div>Địa chỉ: ${q.customerAddress}</div>` : ''}
+          <div class="mt-1">Lời đầu tiên, xin trân trọng cảm ơn quý khách hàng đã quan tâm đến sản phẩm của công ty chúng tôi. LCL xin gửi đến quý khách hàng bảng báo giá các sản phẩm máy tính với chi tiết như sau:</div>
+        </div>
+        <table class="w-full border-collapse border border-slate-500 text-xs">
+          <thead class="bg-slate-200 text-slate-900">
             <tr>
-              <th class="border border-slate-400 p-2 w-9 text-center">STT</th>
-              ${includeImg ? '<th class="border border-slate-400 p-2 w-16 text-center">Hình Ảnh</th>' : ''}
-              <th class="border border-slate-400 p-2">Thiết Bị / Cấu Hình</th>
-              <th class="border border-slate-400 p-2 w-12 text-center whitespace-nowrap">SL</th>
-              <th class="border border-slate-400 p-2 w-28 text-right whitespace-nowrap">Đơn Giá</th>
-              <th class="border border-slate-400 p-2 w-32 text-right whitespace-nowrap">Thành Tiền</th>
-              <th class="border border-slate-400 p-2 w-24 text-center whitespace-nowrap">Bảo Hành</th>
-              <th class="border border-slate-400 p-2 w-32">Ghi Chú</th>
+              <th class="border border-slate-500 p-2 w-10 text-center">STT</th>
+              ${includeImg ? '<th class="border border-slate-500 p-2 w-28 text-center">Tên thiết bị</th>' : ''}
+              <th class="border border-slate-500 p-2 text-center">Mô tả chi tiết</th>
+              <th class="border border-slate-500 p-2 w-24 text-center whitespace-nowrap">Đơn giá<br>(VND)</th>
+              <th class="border border-slate-500 p-2 w-12 text-center whitespace-nowrap">ĐVT</th>
+              <th class="border border-slate-500 p-2 w-10 text-center whitespace-nowrap">SL</th>
+              <th class="border border-slate-500 p-2 w-28 text-center whitespace-nowrap">Thành tiền<br>(VND)</th>
+              <th class="border border-slate-500 p-2 w-24 text-center whitespace-nowrap">Bảo<br>Hành</th>
             </tr>
           </thead>
           <tbody>
             ${tbodyHtml}
-            <tr>
-              <td colspan="${totalColspan}" class="border border-slate-400 p-2 text-right font-extrabold">Tổng cộng thanh toán:</td>
-              <td class="border border-slate-400 p-2 text-right font-extrabold text-red-700 whitespace-nowrap">${formatDots(q.total)} đ</td>
-              <td colspan="2" class="border border-slate-400 p-2"></td>
+            <tr class="font-extrabold">
+              <td colspan="${totalColspan}" class="border border-slate-500 p-2 text-right underline">Tổng cộng:</td>
+              <td class="border border-slate-500 p-2 text-right text-slate-900 whitespace-nowrap">${formatDots(q.total)}</td>
+              <td class="border border-slate-500 p-2"></td>
             </tr>
           </tbody>
         </table>
-        <div class="mt-2 italic"><strong>Bằng chữ:</strong> ${numberToVietnameseWords(q.total)}</div>
-        <div class="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-300 text-[11px] space-y-1 text-slate-800">
-          <div class="font-bold">Ghi chú báo giá:</div>
-          <div>• Báo giá đã gồm VAT nhưng không bao gồm công thợ.</div>
-          <div>• Báo giá trên có hiệu lực trong vòng ${q.validDays || 7} ngày kể từ ngày báo giá.</div>
-          <div>• Giá sản phẩm có thể thay đổi tùy thời điểm mà không báo trước.</div>
+        <div class="mt-2 italic text-[11px]"><strong>Bằng chữ:</strong> ${numberToVietnameseWords(q.total)}</div>
+        <div class="mt-2 italic text-[11px] space-y-0.5 text-slate-800">
+          <div><strong class="underline">Lưu ý:</strong> Giá trên đã bao gồm thuế VAT</div>
+          <div class="pl-10">Báo giá trên có hiệu lực ${q.validDays || 7} ngày kể từ ngày báo giá, giá trên có thể thay đổi theo từng thời điểm.</div>
         </div>
         <div class="grid grid-cols-2 gap-8 mt-6 text-center font-bold">
           <div>XÁC NHẬN CỦA KHÁCH HÀNG<br><span class="font-normal italic text-[11px]">(Ký, ghi rõ họ tên)</span></div>
