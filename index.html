@@ -2196,11 +2196,45 @@
                 </div>
             </div>
 
+            <!-- KHỐI 5: DANH SÁCH NHÁP PHIẾU NHẬP ĐANG SOẠN (HƯỚNG 2) -->
+            <div id="item-draft-queue-panel" class="hidden p-3.5 rounded-2xl bg-indigo-50/60 border border-indigo-200 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="font-extrabold text-indigo-950 text-xs flex items-center gap-1.5">
+                        <i class="fa-solid fa-list-check text-indigo-600"></i>
+                        <span>Danh sách SP đang soạn trong phiếu <span id="item-draft-batch-lbl" class="font-mono-code text-indigo-700"></span> (<span id="item-draft-count-lbl">0</span> mã • <span id="item-draft-qty-lbl">0</span> SP)</span>
+                    </div>
+                    <button type="button" onclick="clearItemDraftQueue()" class="text-[11px] font-bold text-rose-600 hover:underline">Xóa nháp</button>
+                </div>
+                <div class="overflow-x-auto bg-white rounded-xl border border-indigo-200 max-h-52 overflow-y-auto">
+                    <table class="w-full text-left border-collapse text-[11px]">
+                        <thead class="bg-indigo-100/70 text-indigo-950 uppercase font-bold sticky top-0">
+                            <tr>
+                                <th class="py-1.5 px-2 w-8 text-center">#</th>
+                                <th class="py-1.5 px-2">Tên Sản Phẩm</th>
+                                <th class="py-1.5 px-2 text-center w-12">SL</th>
+                                <th class="py-1.5 px-2 text-right w-24">Giá Nhập</th>
+                                <th class="py-1.5 px-2 text-right w-28">Thành Tiền</th>
+                                <th class="py-1.5 px-2 text-center w-14">BH</th>
+                                <th class="py-1.5 px-2 text-center w-20">Thao Tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="item-draft-queue-tbody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs pt-0.5">
+                    <span class="text-slate-600 font-semibold">Đối chiếu với hóa đơn giấy NCC trước khi bấm chốt.</span>
+                    <div class="font-black text-indigo-950">Tổng tiền phiếu nháp: <span id="item-draft-total-lbl" class="text-red-600 text-sm">0 ₫</span></div>
+                </div>
+            </div>
+
             <div class="flex flex-wrap justify-between items-center gap-2 pt-3 border-t border-slate-100">
                 <button type="button" onclick="closeModal('modal-item')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">Đóng</button>
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" onclick="saveInventoryItem(true)" title="Lưu SP này và giữ nguyên NCC / Ngày nhập / Số phiếu để nhập tiếp SP khác cùng hóa đơn!" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold">
-                        <i class="fa-solid fa-plus-circle mr-1"></i> Lưu & Thêm SP Cùng Hóa Đơn
+                    <button type="button" id="btn-add-to-draft-queue" onclick="addItemFormToDraftQueue()" title="Xếp sản phẩm này vào bảng nháp bên dưới để kiểm tra tổng tiền rồi mới chốt 1 lần!" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold">
+                        <i class="fa-solid fa-plus-circle mr-1"></i> + Thêm Vào Phiếu Đang Soạn
+                    </button>
+                    <button type="button" id="btn-commit-draft-queue" onclick="commitItemDraftQueue()" class="hidden px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-xs">
+                        <i class="fa-solid fa-check-double mr-1"></i> Chốt & Nhập Toàn Bộ Phiếu (<span id="btn-commit-draft-count">0</span> mã)
                     </button>
                     <button type="button" onclick="saveInventoryItem(false)" class="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold">
                         <i class="fa-solid fa-floppy-disk mr-1"></i> Lưu & Đóng
@@ -6993,6 +7027,244 @@
             if (debtModal && !debtModal.classList.contains('hidden') && window._activeCustomerDebtPartnerId) {
                 openCustomerDebtModal(window._activeCustomerDebtPartnerId);
             }
+        }
+
+        let itemDraftQueue = [];
+        let editingDraftIndex = -1;
+
+        function getCurrentModalItemFormData() {
+            const category = document.getElementById('item-category').value;
+            const name = (document.getElementById('item-name').value || '').trim();
+            const serial = (document.getElementById('item-serial').value || '').trim();
+            const condition = document.getElementById('item-condition').value;
+            const importDate = document.getElementById('item-import-date').value || getTodayStr();
+            const supplierInvoiceDate = document.getElementById('item-supp-invoice-date')?.value || importDate;
+            const rawBatchCode = (document.getElementById('item-import-batch-code')?.value || '').trim();
+            const importBatchCode = rawBatchCode || generateImportBatchCode(supplierInvoiceDate);
+            const cpu = (document.getElementById('item-cpu').value || '').trim();
+            const ram = (document.getElementById('item-ram').value || '').trim();
+            const ssd = (document.getElementById('item-ssd').value || '').trim();
+            const gpu = (document.getElementById('item-gpu').value || '').trim();
+            const screen = (document.getElementById('item-screen')?.value || '').trim();
+            const specsText = (document.getElementById('item-single-spec').value || '').trim();
+            const imageUrl = (document.getElementById('item-image-url').value || '').trim() || `https://placehold.co/240x180/f1f5f9/334155?text=${encodeURIComponent((name || 'LCL').slice(0, 16))}`;
+            const supplierId = document.getElementById('item-supplier-select').value || null;
+            const qty = getModalItemQty();
+            const importPrice = Math.max(0, parseMoney(document.getElementById('item-import-price').value));
+            const sellPrice = Math.max(0, parseMoney(document.getElementById('item-sell-price').value));
+            const suppWarrantyMonths = Number(document.getElementById('item-supp-warranty').value) || 0;
+            const custWarrantyMonths = Number(document.getElementById('item-cust-warranty').value) || 0;
+            return { category, name, serial, condition, importDate, supplierInvoiceDate, importBatchCode, cpu, ram, ssd, gpu, screen, specsText, imageUrl, supplierId, qty, importPrice, sellPrice, suppWarrantyMonths, custWarrantyMonths };
+        }
+
+        function resetItemFormForNextDraft() {
+            editingDraftIndex = -1;
+            const nameEl = document.getElementById('item-name');
+            if (nameEl) { nameEl.value = ''; nameEl.focus(); }
+            const serialEl = document.getElementById('item-serial');
+            if (serialEl) serialEl.value = '';
+            const qtyEl = document.getElementById('item-qty');
+            if (qtyEl) qtyEl.value = '1';
+            const impEl = document.getElementById('item-import-price');
+            if (impEl) impEl.value = '0';
+            const sellEl = document.getElementById('item-sell-price');
+            if (sellEl) sellEl.value = '0';
+            ['item-cpu', 'item-ram', 'item-ssd', 'item-gpu', 'item-screen', 'item-single-spec', 'item-image-url'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            updateItemPriceWords();
+        }
+
+        function addItemFormToDraftQueue() {
+            const d = getCurrentModalItemFormData();
+            if (!d.name) {
+                showToast('Vui lòng nhập tên sản phẩm / linh kiện!', 'error');
+                document.getElementById('item-name')?.focus();
+                return;
+            }
+            if (editingDraftIndex >= 0 && editingDraftIndex < itemDraftQueue.length) {
+                itemDraftQueue[editingDraftIndex] = d;
+                editingDraftIndex = -1;
+                showToast(`Đã cập nhật dòng "${d.name}" trong phiếu nháp!`);
+            } else {
+                itemDraftQueue.push(d);
+                showToast(`Đã thêm "${d.name}" (${d.qty} SP) vào phiếu đang soạn!`);
+            }
+            renderItemDraftQueue();
+            resetItemFormForNextDraft();
+        }
+
+        function editItemDraftRow(idx) {
+            const r = itemDraftQueue[idx];
+            if (!r) return;
+            editingDraftIndex = idx;
+            document.getElementById('item-category').value = r.category;
+            document.getElementById('item-name').value = r.name;
+            document.getElementById('item-qty').value = r.qty;
+            document.getElementById('item-import-price').value = formatDots(r.importPrice);
+            document.getElementById('item-sell-price').value = formatDots(r.sellPrice);
+            document.getElementById('item-supp-warranty').value = r.suppWarrantyMonths;
+            document.getElementById('item-cust-warranty').value = r.custWarrantyMonths;
+            document.getElementById('item-serial').value = r.serial || '';
+            document.getElementById('item-condition').value = r.condition || 'New Seal 100%';
+            document.getElementById('item-cpu').value = r.cpu || '';
+            document.getElementById('item-ram').value = r.ram || '';
+            document.getElementById('item-ssd').value = r.ssd || '';
+            document.getElementById('item-gpu').value = r.gpu || '';
+            if (document.getElementById('item-screen')) document.getElementById('item-screen').value = r.screen || '';
+            document.getElementById('item-single-spec').value = r.specsText || '';
+            document.getElementById('item-image-url').value = r.imageUrl || '';
+            updateItemPriceWords();
+            document.getElementById('item-name')?.focus();
+            showToast(`Đang nạp lại dòng #${idx + 1} (${r.name}) để sửa — bấm "+ Thêm Vào Phiếu Đang Soạn" để lưu!`);
+        }
+
+        function removeItemDraftRow(idx) {
+            if (idx < 0 || idx >= itemDraftQueue.length) return;
+            const removed = itemDraftQueue.splice(idx, 1)[0];
+            if (editingDraftIndex === idx) editingDraftIndex = -1;
+            else if (editingDraftIndex > idx) editingDraftIndex--;
+            renderItemDraftQueue();
+            showToast(`Đã xóa "${removed.name}" khỏi phiếu nháp!`);
+        }
+
+        function clearItemDraftQueue() {
+            itemDraftQueue = [];
+            editingDraftIndex = -1;
+            renderItemDraftQueue();
+        }
+
+        function renderItemDraftQueue() {
+            const panel = document.getElementById('item-draft-queue-panel');
+            const commitBtn = document.getElementById('btn-commit-draft-queue');
+            const tbody = document.getElementById('item-draft-queue-tbody');
+            if (!panel || !commitBtn || !tbody) return;
+            if (itemDraftQueue.length === 0) {
+                panel.classList.add('hidden');
+                commitBtn.classList.add('hidden');
+                return;
+            }
+            panel.classList.remove('hidden');
+            commitBtn.classList.remove('hidden');
+            const batchCode = (document.getElementById('item-import-batch-code')?.value || '').trim() || itemDraftQueue[0].importBatchCode;
+            const totalQty = itemDraftQueue.reduce((s, x) => s + (Number(x.qty) || 1), 0);
+            const totalAmt = itemDraftQueue.reduce((s, x) => s + (Number(x.importPrice) || 0) * (Number(x.qty) || 1), 0);
+            document.getElementById('item-draft-batch-lbl').textContent = batchCode;
+            document.getElementById('item-draft-count-lbl').textContent = String(itemDraftQueue.length);
+            document.getElementById('item-draft-qty-lbl').textContent = String(totalQty);
+            document.getElementById('item-draft-total-lbl').textContent = formatVND(totalAmt);
+            document.getElementById('btn-commit-draft-count').textContent = String(itemDraftQueue.length);
+
+            tbody.innerHTML = itemDraftQueue.map((r, i) => `
+                <tr class="hover:bg-indigo-50/40">
+                    <td class="py-1.5 px-2 text-center font-bold text-slate-400">${i + 1}</td>
+                    <td class="py-1.5 px-2 font-bold text-slate-900">${r.name}</td>
+                    <td class="py-1.5 px-2 text-center font-extrabold text-blue-700">${r.qty}</td>
+                    <td class="py-1.5 px-2 text-right font-semibold whitespace-nowrap">${formatDots(r.importPrice)}</td>
+                    <td class="py-1.5 px-2 text-right font-extrabold text-slate-900 whitespace-nowrap">${formatDots(r.importPrice * r.qty)}</td>
+                    <td class="py-1.5 px-2 text-center whitespace-nowrap">${r.suppWarrantyMonths}T</td>
+                    <td class="py-1.5 px-2 text-center whitespace-nowrap">
+                        <button type="button" onclick="editItemDraftRow(${i})" title="Nạp lại vào form để sửa" class="px-1.5 py-0.5 rounded bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold mr-1"><i class="fa-solid fa-pen"></i></button>
+                        <button type="button" onclick="removeItemDraftRow(${i})" title="Xóa dòng này khỏi phiếu nháp" class="px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold"><i class="fa-solid fa-trash-can"></i></button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function commitItemDraftQueue() {
+            if (itemDraftQueue.length === 0) {
+                showToast('Chưa có sản phẩm nào trong phiếu đang soạn!', 'warning');
+                return;
+            }
+            const supplierId = document.getElementById('item-supplier-select').value || null;
+            const importDate = document.getElementById('item-import-date').value || getTodayStr();
+            const supplierInvoiceDate = document.getElementById('item-supp-invoice-date')?.value || importDate;
+            const importBatchCode = (document.getElementById('item-import-batch-code')?.value || '').trim() || generateImportBatchCode(supplierInvoiceDate);
+            const paidStatusMode = document.getElementById('item-import-paid-status').value;
+            const importPayMethod = document.getElementById('item-import-pay-method')?.value || 'Chuyển khoản NH';
+            const importPayNote = (document.getElementById('item-import-pay-note')?.value || '').trim();
+
+            const grandTotal = itemDraftQueue.reduce((s, x) => s + (Number(x.importPrice) || 0) * (Number(x.qty) || 1), 0);
+            let totalPaidBudget = 0;
+            if (paidStatusMode === 'PAID') totalPaidBudget = grandTotal;
+            else if (paidStatusMode === 'UNPAID') totalPaidBudget = 0;
+            else totalPaidBudget = Math.min(grandTotal, Math.max(0, parseMoney(document.getElementById('item-import-paid-amount')?.value)));
+
+            const stamp = Date.now().toString().slice(-4);
+            let seq = 1;
+            let remainingPaid = totalPaidBudget;
+            const allocations = [];
+            let createdCount = 0;
+
+            itemDraftQueue.forEach(r => {
+                const qty = Math.max(1, Number(r.qty) || 1);
+                const snList = (r.serial || '').split(',').map(s => s.trim()).filter(Boolean);
+                for (let q = 0; q < qty; q++) {
+                    const unitCost = Math.max(0, Number(r.importPrice) || 0);
+                    const unitPaid = Math.min(unitCost, remainingPaid);
+                    remainingPaid = Math.max(0, remainingPaid - unitPaid);
+                    const newId = `SP-${stamp}-${String(seq++).padStart(2, '0')}`;
+                    appState.items.unshift({
+                        id: newId,
+                        category: r.category,
+                        name: r.name,
+                        serial: snList[q] || '',
+                        condition: r.condition || 'New Seal 100%',
+                        importDate,
+                        supplierInvoiceDate,
+                        importBatchCode,
+                        cpu: r.cpu || '',
+                        ram: r.ram || '',
+                        ssd: r.ssd || '',
+                        gpu: r.gpu || '',
+                        screen: r.screen || '',
+                        specsText: r.specsText || '',
+                        imageUrl: r.imageUrl || `https://placehold.co/240x180/f1f5f9/334155?text=${encodeURIComponent(r.name.slice(0, 16))}`,
+                        supplierId,
+                        importPrice: unitCost,
+                        sellPrice: Math.max(0, Number(r.sellPrice) || 0),
+                        importPaidAmount: unitPaid,
+                        importPaid: (unitCost - unitPaid) <= 0,
+                        importPayMethod,
+                        importPayNote,
+                        suppWarrantyMonths: Number(r.suppWarrantyMonths) || 0,
+                        custWarrantyMonths: Number(r.custWarrantyMonths) || 0,
+                        status: 'AVAILABLE',
+                        customerId: null,
+                        orderId: null,
+                        soldDate: null,
+                        upgrades: []
+                    });
+                    if (unitPaid > 0) allocations.push({ itemId: newId, amount: unitPaid });
+                    createdCount++;
+                }
+            });
+
+            const actualPaid = totalPaidBudget - remainingPaid;
+            if (actualPaid > 0 && supplierId) {
+                if (!Array.isArray(appState.supplierPayments)) appState.supplierPayments = [];
+                appState.supplierPayments.unshift({
+                    id: 'TTNCC-' + Date.now().toString().slice(-5),
+                    date: supplierInvoiceDate,
+                    supplierId,
+                    amount: actualPaid,
+                    method: importPayMethod,
+                    mode: 'DRAFT_BATCH_COMMIT',
+                    batchCodes: [importBatchCode],
+                    allocations,
+                    note: importPayNote || `${importPayMethod} — Nhập phiếu ${importBatchCode} (${createdCount} SP)`
+                });
+            }
+
+            const modelCount = itemDraftQueue.length;
+            clearItemDraftQueue();
+            saveState();
+            renderInventory();
+            renderSuppliersTable();
+            renderDashboard();
+            closeModal('modal-item');
+            showToast(`Đã chốt & nhập kho phiếu ${importBatchCode}: ${modelCount} mã (${createdCount} SP) • Tổng ${formatVND(grandTotal)}!`);
         }
 
         function saveInventoryItem(keepOpenForSameInvoice = false) {
