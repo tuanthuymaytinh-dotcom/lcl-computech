@@ -4334,6 +4334,69 @@
             printDebtPaymentVoucher('SUPPLIER', newSuppPayRec.id);
         }
 
+        function quickFilterInventoryByBatch(batchCode) {
+            closeModal('modal-customer-debt');
+            switchTab('inventory');
+            const inp = document.getElementById('inv-search');
+            const stFilter = document.getElementById('inv-status-filter');
+            if (stFilter) stFilter.value = 'ALL';
+            if (inp) inp.value = batchCode || '';
+            renderInventory();
+            showToast(`Đang lọc các sản phẩm thuộc phiếu ${batchCode}`);
+        }
+
+        function deleteSupplierImportBatch(partnerId, batchCode) {
+            const p = appState.customers.find(c => c.id === partnerId);
+            const batchItems = appState.items.filter(it => it.supplierId === partnerId && (((it.importBatchCode || '').trim() || `PN-${(it.supplierInvoiceDate || it.importDate || getTodayStr()).replace(/-/g, '')}-01`) === batchCode));
+            if (batchItems.length === 0) {
+                showToast(`Không tìm thấy sản phẩm nào thuộc phiếu ${batchCode}!`, 'warning');
+                return;
+            }
+            const locked = batchItems.filter(it => it.status === 'SOLD' || it.orderId || it.customerId || it.status === 'WARRANTY');
+            if (locked.length > 0) {
+                showIntegrityGuardModal(`Không thể xóa toàn bộ phiếu <strong>${batchCode}</strong> vì có <strong>${locked.length}</strong> sản phẩm đã xuất bán hoặc đang bảo hành.`);
+                return;
+            }
+            openDeleteConfirmModal(
+                `Xác Nhận Xóa Toàn Bộ Phiếu ${batchCode}?`,
+                `Bạn có chắc chắn muốn xóa toàn bộ <strong>${batchItems.length} sản phẩm</strong> thuộc phiếu nhập <strong>${batchCode}</strong> của NCC <strong>${p?.name || 'NCC'}</strong> không?<br><span class="text-[11px] text-slate-500 mt-1 block">Các dòng thanh toán gắn với riêng phiếu này cũng sẽ được gỡ bỏ để công nợ khớp chính xác.</span>`,
+                () => {
+                    const delIds = new Set(batchItems.map(x => x.id));
+                    appState.items = appState.items.filter(it => !delIds.has(it.id));
+                    appState.supplierPayments = (appState.supplierPayments || []).filter(pay => !(Array.isArray(pay.batchCodes) && pay.batchCodes.length === 1 && pay.batchCodes[0] === batchCode));
+                    saveState();
+                    openCustomerDebtModal(partnerId);
+                    renderDashboard();
+                    renderSuppliersTable();
+                    renderInventory();
+                    showToast(`Đã xóa phiếu ${batchCode} (${batchItems.length} SP)!`);
+                }
+            );
+        }
+
+        function editSupplierPaymentRecord(partnerId, payId) {
+            if (!Array.isArray(appState.supplierPayments)) return;
+            const payRec = appState.supplierPayments.find(x => x.id === payId);
+            if (!payRec) return;
+            const newAmtStr = prompt(`Sửa số tiền thanh toán cho giao dịch ngày ${formatDate(payRec.date)} (VNĐ):`, String(payRec.amount || 0));
+            if (newAmtStr === null) return;
+            const newAmt = parseMoney(newAmtStr);
+            if (newAmt <= 0) {
+                showToast('Số tiền thanh toán phải lớn hơn 0!', 'error');
+                return;
+            }
+            const newNote = prompt('Sửa ghi chú thanh toán:', payRec.note || '');
+            if (newNote === null) return;
+
+            payRec.amount = newAmt;
+            payRec.note = newNote.trim();
+            saveState();
+            openCustomerDebtModal(partnerId);
+            renderDashboard();
+            renderSuppliersTable();
+            showToast(`Đã cập nhật giao dịch thanh toán thành ${formatVND(newAmt)}!`);
+        }
+
         function deleteSupplierPaymentRecord(partnerId, payId) {
             if (!Array.isArray(appState.supplierPayments)) return;
             const payRec = appState.supplierPayments.find(x => x.id === payId);
@@ -5068,6 +5131,7 @@
                                         <th class="py-2 px-3 text-right">Tổng Tiền Phiếu</th>
                                         <th class="py-2 px-3 text-right">Đã Trả</th>
                                         <th class="py-2 px-3 text-right">Còn Nợ</th>
+                                        <th class="py-2 px-2.5 text-center w-24">Thao Tác</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100">
@@ -5091,6 +5155,12 @@
                                             <td class="py-2 px-3 text-right font-semibold text-emerald-700 whitespace-nowrap">${formatSensitiveVND(b.paidAmount)}</td>
                                             <td class="py-2 px-3 text-right font-extrabold whitespace-nowrap ${b.debtAmount > 0 ? 'text-rose-600' : 'text-emerald-600'}">
                                                 ${b.debtAmount > 0 ? formatSensitiveVND(b.debtAmount) : 'Đã trả đủ'}
+                                            </td>
+                                            <td class="py-2 px-2 text-center whitespace-nowrap">
+                                                <div class="inline-flex items-center gap-1">
+                                                    <button type="button" onclick="quickFilterInventoryByBatch('${b.batchCode.replace(/'/g, "\'")}')" title="Mở & sửa sản phẩm thuộc phiếu ${b.batchCode} trong Kho" class="px-1.5 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px]"><i class="fa-solid fa-pen"></i></button>
+                                                    <button type="button" onclick="deleteSupplierImportBatch('${p.id}', '${b.batchCode.replace(/'/g, "\'")}')" title="Xóa toàn bộ phiếu nhập ${b.batchCode}" class="px-1.5 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[10px]"><i class="fa-solid fa-trash-can"></i></button>
+                                                </div>
                                             </td>
                                         </tr>
                                     `).join('')}
@@ -5127,7 +5197,7 @@
                                                 </td>
                                                 <td class="py-2 px-3 text-right font-extrabold text-emerald-700 whitespace-nowrap">${formatSensitiveVND(pay.amount)}</td>
                                                 <td class="py-2 px-2 text-center">
-                                                    <div class="inline-flex items-center gap-1"><button type="button" onclick="printDebtPaymentVoucher('SUPPLIER', '${pay.id}')" title="In chứng từ thanh toán NCC" class="px-2 py-0.5 rounded bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10px]"><i class="fa-solid fa-print"></i></button><button type="button" onclick="deleteSupplierPaymentRecord('${p.id}', '${pay.id}')" title="Xóa phiếu thanh toán & hoàn tác nợ" class="p-1 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600"><i class="fa-solid fa-trash-can"></i></button></div>
+                                                    <div class="inline-flex items-center gap-1"><button type="button" onclick="printDebtPaymentVoucher('SUPPLIER', '${pay.id}')" title="In chứng từ thanh toán NCC" class="px-2 py-0.5 rounded bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10px]"><i class="fa-solid fa-print"></i></button><button type="button" onclick="editSupplierPaymentRecord('${p.id}', '${pay.id}')" title="Sửa số tiền / ghi chú thanh toán" class="p-1 rounded hover:bg-blue-50 text-blue-600"><i class="fa-solid fa-pen"></i></button><button type="button" onclick="deleteSupplierPaymentRecord('${p.id}', '${pay.id}')" title="Xóa phiếu thanh toán & hoàn tác nợ" class="p-1 rounded hover:bg-rose-50 text-slate-400 hover:text-rose-600"><i class="fa-solid fa-trash-can"></i></button></div>
                                                 </td>
                                             </tr>
                                         `).join('')}
@@ -5823,7 +5893,7 @@
                 }
                 if (q) {
                     const supp = appState.customers.find(c => c.id === it.supplierId);
-                    const hay = stripViTones(`${it.name} ${it.serial} ${it.id} ${getItemFullSpecs(it)} ${supp?.name || ''}`);
+                    const hay = stripViTones(`${it.name} ${it.serial} ${it.id} ${it.importBatchCode || ''} ${getItemFullSpecs(it)} ${supp?.name || ''}`);
                     if (!hay.includes(q)) return false;
                 }
                 return true;
@@ -6982,22 +7052,7 @@
                         sellPrice, suppWarrantyMonths, custWarrantyMonths
                     };
 
-                    // Nếu người dùng tăng số tiền trả trước cho NCC khi sửa phiếu, tự động ghi thêm dòng lịch sử thanh toán
-                    const deltaPaid = newPaidAmt - prevPaidAmt;
-                    if (deltaPaid > 0 && supplierId) {
-                        if (!Array.isArray(appState.supplierPayments)) appState.supplierPayments = [];
-                        appState.supplierPayments.unshift({
-                            id: 'TTNCC-' + Date.now().toString().slice(-5),
-                            date: supplierInvoiceDate,
-                            supplierId,
-                            amount: deltaPaid,
-                            method: importPayMethod,
-                            mode: 'ITEM_EDIT_PREPAID',
-                            batchCodes: [importBatchCode],
-                            allocations: [{ itemId: editId, amount: deltaPaid }],
-                            note: importPayNote || `${importPayMethod} — Trả thêm cho SP "${name}" (${importBatchCode})`
-                        });
-                    }
+                    // Đã tắt tự động sinh dòng ITEM_EDIT_PREPAID khi chỉ sửa thông tin SP trong Kho (tránh nhầm lịch sử công nợ NCC).
                 }
                 if (Array.isArray(window._editingLotUnitIds) && window._editingLotUnitIds.length > 1) {
                     const lotIds = [...window._editingLotUnitIds];
@@ -13262,6 +13317,15 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
                     : '<i class="fa-solid fa-barcode mr-1"></i>Hiện cột Serial';
             }
 
+            let dl = document.getElementById('ai-existing-item-names');
+            if (!dl) {
+                dl = document.createElement('datalist');
+                dl.id = 'ai-existing-item-names';
+                tbody.parentElement?.appendChild(dl);
+            }
+            const uniqueItemNames = Array.from(new Set(appState.items.map(it => (it.name || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'vi'));
+            dl.innerHTML = uniqueItemNames.map(n => `<option value="${n.replace(/"/g, '&quot;')}">`).join('');
+
             const cats = getAllProductCategories();
             tbody.innerHTML = aiParsedItems.map((r, idx) => `
                 <tr class="hover:bg-blue-50/40">
@@ -13272,7 +13336,7 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
                         </select>
                     </td>
                     <td class="p-1.5">
-                        <input type="text" value="${(r.name || '').replace(/"/g, '&quot;')}" title="${(r.name || '').replace(/"/g, '&quot;')}" oninput="updateAiParsedRow(${idx}, 'name', this.value)" placeholder="Nhập tên đầy đủ sản phẩm..." class="w-full min-w-[300px] px-2.5 py-1.5 rounded-lg border border-slate-300 focus:border-indigo-500 focus:outline-none font-bold text-slate-900">
+                        <input type="text" list="ai-existing-item-names" value="${(r.name || '').replace(/"/g, '&quot;')}" title="${(r.name || '').replace(/"/g, '&quot;')}" oninput="updateAiParsedRow(${idx}, 'name', this.value)" placeholder="Nhập hoặc chọn tên SP có sẵn..." class="w-full min-w-[300px] px-2.5 py-1.5 rounded-lg border border-slate-300 focus:border-indigo-500 focus:outline-none font-bold text-slate-900">
                     </td>
                     <td class="p-1.5">
                         <input type="number" min="1" value="${r.qty || 1}" onchange="updateAiParsedRow(${idx}, 'qty', this.value)" class="w-14 px-1 py-1.5 rounded-lg border border-slate-200 text-center font-extrabold text-slate-900">
