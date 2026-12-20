@@ -3544,11 +3544,11 @@
 
         function formatVND(num) {
             const n = Math.round(Number(num) || 0);
-            return n.toLocaleString('vi-VN') + ' ₫';
+            return n.toLocaleString('vi-VN') + ' ₫';
         }
 
         function formatSensitiveVND(num) {
-            if (isMaskedMode()) return '•••••••• ₫';
+            if (isMaskedMode()) return '•••••••• ₫';
             return formatVND(num);
         }
 
@@ -5819,6 +5819,16 @@
                 // Ưu tiên hàng sẵn bán lên trên cùng
                 if (a.status === 'AVAILABLE' && b.status !== 'AVAILABLE') return -1;
                 if (a.status !== 'AVAILABLE' && b.status === 'AVAILABLE') return 1;
+                // Khi có từ khóa tìm kiếm, ưu tiên SP khớp ở Tên / Danh mục lên trước SP chỉ khớp trong mô tả
+                if (q) {
+                    const aName = stripViTones(a.name || '');
+                    const bName = stripViTones(b.name || '');
+                    const aCat = stripViTones(a.category || '');
+                    const bCat = stripViTones(b.category || '');
+                    const aScore = (aName.startsWith(q) ? 4 : aName.includes(q) ? 3 : aCat.includes(q) ? 2 : 1);
+                    const bScore = (bName.startsWith(q) ? 4 : bName.includes(q) ? 3 : bCat.includes(q) ? 2 : 1);
+                    if (aScore !== bScore) return bScore - aScore;
+                }
                 return (b.importDate || '').localeCompare(a.importDate || '');
             });
 
@@ -6018,9 +6028,9 @@
                                 ${supp ? `<div onclick="openCustomerDebtModal('${supp.id}')" class="cursor-pointer font-semibold text-amber-800 hover:underline">${supp.name}</div>` : '<span class="text-slate-400">Nhập lẻ</span>'}
                                 ${isAdminUser() ? `<div class="text-[10px] ${it.status === 'RETURNED_SUPPLIER' ? 'text-amber-700 font-bold' : it.importPaid ? 'text-emerald-600' : 'text-rose-600 font-bold'}">${it.status === 'RETURNED_SUPPLIER' ? 'Đã trả hàng NCC' : it.importPaid ? 'Đã trả NCC' : 'Nợ NCC'}</div>` : ''}
                             </td>
-                            <td class="py-3 px-3 text-right">
-                                <div class="font-extrabold text-red-600">${formatVND(it.sellPrice)}</div>
-                                ${isAdminUser() ? `<div class="text-[10px] text-slate-500">Vốn: ${formatVND(getItemTotalCost(it))}</div>` : ''}
+                            <td class="py-3 px-3 text-right whitespace-nowrap">
+                                <div class="font-extrabold text-red-600 whitespace-nowrap">${formatVND(it.sellPrice)}</div>
+                                ${isAdminUser() ? `<div class="text-[10px] text-slate-500 whitespace-nowrap">Vốn: ${formatVND(getItemTotalCost(it))}</div>` : ''}
                             </td>
                             <td class="py-3 px-3">${statusBadge}</td>
                             <td class="py-3 px-3 whitespace-nowrap"><div class="flex items-center justify-end gap-1">
@@ -15893,7 +15903,12 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
       this.history.push({ role: 'bot', text: '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Đang bóc tách dữ liệu & đối chiếu kho LCL...' });
       this.render();
 
-      const apiKey = ((typeof appState !== 'undefined' && appState?.geminiApiKey) || localStorage.getItem('lcl_gemini_api_key') || document.getElementById('ai-gemini-key')?.value || '').trim();
+      const apiKey = (
+        document.getElementById('ai-gemini-key')?.value ||
+        (typeof appState !== 'undefined' && appState?.geminiApiKey) ||
+        localStorage.getItem('lcl_gemini_api_key') ||
+        ''
+      ).trim();
 
       if (fileObj && fileObj.kind === 'EXCEL') {
         const localParsed = this.parseExcelLocally(fileObj);
