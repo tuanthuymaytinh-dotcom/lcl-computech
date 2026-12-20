@@ -4901,6 +4901,9 @@
                 <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
                     <span class="text-[11px] font-bold text-slate-500">Sổ chi tiết công nợ & thanh toán đối soát</span>
                     <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" onclick="openCustomerModal('${p.id}')" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-[11px] shadow-2xs">
+                            <i class="fa-solid fa-user-pen mr-1"></i> Sửa Thông Tin
+                        </button>
                         <button type="button" onclick="toggleOpeningDebtEditorBox()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-[11px] shadow-2xs">
                             <i class="fa-solid fa-pen-to-square mr-1"></i> Nhập / Sửa Dư Nợ Đầu Kỳ
                         </button>
@@ -5948,7 +5951,7 @@
                                     <div class="flex items-center gap-1">
                                         <button onclick="printBarcodeLabel('${it.id}')" title="In tem 58x40mm" class="px-2 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px]"><i class="fa-solid fa-barcode"></i></button>
                                         ${it.status === 'AVAILABLE' && qty === 1 ? `<button onclick="openUpgradeModal('${it.id}')" title="Nâng cấp cấu hình" class="px-2 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[10px]">+Nâng cấp</button>` : ''}
-                                        <button onclick="openItemModal('${it.id}')" title="Sửa thông tin" class="px-2 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[10px]"><i class="fa-solid fa-pen"></i></button>
+                                        <button onclick="${qty > 1 ? `openInventoryGroupModal(${gIdx})` : `openItemModal('${it.id}')`}" title="${qty > 1 ? 'Mở danh sách lô để sửa cả lô' : 'Sửa thông tin'}" class="px-2 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[10px]"><i class="fa-solid fa-pen"></i></button>
                                         ${qty === 1 ? `<button onclick="deleteInventoryItem('${it.id}')" title="Xóa sản phẩm" class="px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[10px]"><i class="fa-solid fa-trash"></i></button>` : ''}
                                     </div>
                                 </div>
@@ -6144,7 +6147,7 @@
                         ${it.status === 'AVAILABLE' ? `<button type="button" onclick="closeModal('modal-product-detail'); sendInventoryGroupToSalesCounter(${gIdx})" class="px-3.5 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-[11px]"><i class="fa-solid fa-cart-arrow-down mr-1"></i>Xuất bán</button>` : ''}
                         <button type="button" onclick="printBarcodeLabel('${it.id}')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-[11px]"><i class="fa-solid fa-barcode mr-1"></i>In tem 58×40</button>
                         ${it.status === 'AVAILABLE' && qty === 1 ? `<button type="button" onclick="closeModal('modal-product-detail'); openUpgradeModal('${it.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px]">+Nâng cấp</button>` : ''}
-                        <button type="button" onclick="closeModal('modal-product-detail'); openItemModal('${it.id}')" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px]"><i class="fa-solid fa-pen mr-1"></i>Sửa</button>
+                        <button type="button" onclick="closeModal('modal-product-detail'); ${qty > 1 ? `openInventoryGroupModal(${gIdx})` : `openItemModal('${it.id}')`}" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-[11px]"><i class="fa-solid fa-pen mr-1"></i>${qty > 1 ? 'Sửa cả lô' : 'Sửa'}</button>
                     </div>
                 </div>
             `;
