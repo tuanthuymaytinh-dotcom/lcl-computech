@@ -1396,7 +1396,10 @@
                             <h1 class="text-lg sm:text-xl font-extrabold text-slate-900">Quản Lý Nhà Cung Cấp (NCC) & Công Nợ Nhập Hàng</h1>
                             <p class="text-xs text-slate-500">Theo dõi toàn bộ sản phẩm đã nhập từ từng NCC • Trả hàng NCC & đối chiếu bù trừ</p>
                         </div>
-                        <div class="flex gap-2">
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="openQuickPaySupplierModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow-2xs">
+                                <i class="fa-solid fa-money-bill-transfer mr-1"></i> + Chi Trả Nợ NCC
+                            </button>
                             <button onclick="openSupplierReturnModal()" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs">
                                 <i class="fa-solid fa-truck-ramp-box mr-1"></i> Trả Hàng NCC
                             </button>
@@ -1448,19 +1451,27 @@
 
                         <div id="supp-subtab-history-wrap" class="hidden space-y-3">
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <input id="supp-pay-history-search" type="text" oninput="renderAllSupplierPaymentsLedger()" placeholder="Tìm theo tên NCC, mã phiếu nhập, ghi chú..." class="flex-1 min-w-[220px] px-3 py-2 rounded-xl border border-slate-200 text-xs">
-                                <div id="supp-pay-history-total-lbl" class="text-xs font-extrabold text-emerald-700"></div>
+                                <input id="supp-pay-history-search" type="text" oninput="renderAllSupplierPaymentsLedger()" placeholder="Tìm theo tên NCC, mã phiếu nhập, ghi chú..." class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                                    <span class="text-slate-500 font-semibold">Từ:</span>
+                                    <input id="supp-pay-date-from" type="date" onchange="renderAllSupplierPaymentsLedger()" class="px-2 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold text-slate-700">
+                                    <span class="text-slate-500 font-semibold">Đến:</span>
+                                    <input id="supp-pay-date-to" type="date" onchange="renderAllSupplierPaymentsLedger()" class="px-2 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold text-slate-700">
+                                    <button type="button" onclick="document.getElementById('supp-pay-date-from').value='';document.getElementById('supp-pay-date-to').value='';renderAllSupplierPaymentsLedger();" class="px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold" title="Bỏ lọc ngày"><i class="fa-solid fa-xmark"></i></button>
+                                </div>
+                                <div id="supp-pay-history-total-lbl" class="text-xs font-extrabold text-emerald-700 whitespace-nowrap"></div>
                             </div>
                             <div class="overflow-x-auto border border-slate-200 rounded-xl">
                                 <table class="w-full text-left border-collapse text-xs">
                                     <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
                                         <tr>
-                                            <th class="py-2.5 px-3">Ngày Trả</th>
+                                            <th class="py-2.5 px-3 whitespace-nowrap">Ngày / Mã Phiếu</th>
                                             <th class="py-2.5 px-3">Nhà Cung Cấp</th>
-                                            <th class="py-2.5 px-3">Phiếu Nhập Áp Dụng</th>
-                                            <th class="py-2.5 px-3">Hình Thức & Ghi Chú</th>
-                                            <th class="py-2.5 px-3 text-right">Số Tiền Trả</th>
-                                            <th class="py-2.5 px-3 text-center">Xóa</th>
+                                            <th class="py-2.5 px-3 whitespace-nowrap">Áp Dụng Cho</th>
+                                            <th class="py-2.5 px-3 whitespace-nowrap">Quỹ / Hình Thức</th>
+                                            <th class="py-2.5 px-3">Ghi Chú</th>
+                                            <th class="py-2.5 px-3 text-right whitespace-nowrap">Số Tiền Trả</th>
+                                            <th class="py-2.5 px-3 text-center whitespace-nowrap">Thao Tác</th>
                                         </tr>
                                     </thead>
                                     <tbody id="all-supplier-payments-tbody" class="divide-y divide-slate-100"></tbody>
@@ -11114,9 +11125,13 @@
             if (!tbody) return;
 
             const q = (document.getElementById('supp-pay-history-search')?.value || '').trim().toLowerCase();
+            const dFrom = (document.getElementById('supp-pay-date-from')?.value || '').trim();
+            const dTo = (document.getElementById('supp-pay-date-to')?.value || '').trim();
             const filtered = allPays.filter(pay => {
+                if (dFrom && (pay.date || '') < dFrom) return false;
+                if (dTo && (pay.date || '') > dTo) return false;
                 const p = appState.customers.find(c => c.id === pay.supplierId);
-                const text = `${p?.name || ''} ${(pay.batchCodes || []).join(' ')} ${pay.note || ''} ${pay.method || ''}`.toLowerCase();
+                const text = `${p?.name || ''} ${(pay.batchCodes || []).join(' ')} ${pay.note || ''} ${pay.method || ''} ${pay.id || ''}`.toLowerCase();
                 return !q || text.includes(q);
             });
 
@@ -11124,22 +11139,37 @@
             if (totalLbl) totalLbl.textContent = `Tổng đã chi trả (${filtered.length} giao dịch): ${formatSensitiveVND(sumAmt)}`;
 
             tbody.innerHTML = filtered.length === 0
-                ? `<tr><td colspan="6" class="py-8 text-center text-slate-400">Chưa có giao dịch thanh toán công nợ nào cho nhà cung cấp.</td></tr>`
+                ? `<tr><td colspan="7" class="py-8 text-center text-slate-400">Chưa có giao dịch thanh toán công nợ nào phù hợp.</td></tr>`
                 : filtered.map(pay => {
                     const p = appState.customers.find(c => c.id === pay.supplierId);
+                    const codes = pay.batchCodes || [];
+                    const applyBadges = codes.length > 0
+                        ? codes.map(code => {
+                            const isOpening = /đầu kỳ|dau ky|OPENING/i.test(code);
+                            return `<span class="inline-block px-2 py-0.5 rounded-md font-mono-code font-bold text-[10px] whitespace-nowrap ${isOpening ? 'bg-purple-100 text-purple-800' : 'bg-indigo-50 text-indigo-700 border border-indigo-200'}">${code}</span>`;
+                        }).join(' ')
+                        : `<span class="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-semibold text-[10px] whitespace-nowrap">Theo tổng nợ</span>`;
+                    const mStr = String(pay.method || '').trim();
+                    const mBadgeCls = /bank|ck|chuyển/i.test(mStr) ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                        : /bù trừ/i.test(mStr) ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200';
                     return `
                         <tr class="hover:bg-slate-50">
-                            <td class="py-2.5 px-3 font-semibold">${formatDate(pay.date)}</td>
+                            <td class="py-2.5 px-3 whitespace-nowrap">
+                                <div class="font-bold text-slate-900">${formatDate(pay.date)}</div>
+                                <div class="font-mono-code text-[10px] text-slate-400">${pay.id || ''}</div>
+                            </td>
                             <td class="py-2.5 px-3">
                                 <span onclick="openCustomerDebtModal('${pay.supplierId}')" class="cursor-pointer font-bold text-slate-900 hover:text-amber-700">${p?.name || 'NCC đã xóa'}</span>
                             </td>
-                            <td class="py-2.5 px-3 font-mono-code text-[11px] text-indigo-700">${(pay.batchCodes || []).join(', ') || 'Theo tổng nợ'}</td>
-                            <td class="py-2.5 px-3 text-slate-700">
-                                ${pay.method ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-bold text-[10px] mr-1">${pay.method}</span>` : ''}
-                                ${pay.note || '—'}
+                            <td class="py-2.5 px-3 whitespace-nowrap space-x-1">${applyBadges}</td>
+                            <td class="py-2.5 px-3 whitespace-nowrap">
+                                <span class="inline-block px-2 py-0.5 rounded-full font-bold text-[10px] whitespace-nowrap ${mBadgeCls}">${mStr || 'Tiền mặt'}</span>
                             </td>
-                            <td class="py-2.5 px-3 text-right font-extrabold text-emerald-700">${formatSensitiveVND(pay.amount)}</td>
-                            <td class="py-2.5 px-3 text-center">
+                            <td class="py-2.5 px-3 text-slate-600 text-[11px] max-w-[240px]">${pay.note || '—'}</td>
+                            <td class="py-2.5 px-3 text-right font-extrabold text-emerald-700 whitespace-nowrap">${formatSensitiveVND(pay.amount)}</td>
+                            <td class="py-2.5 px-3 text-center whitespace-nowrap">
+                                <button type="button" onclick="openCustomerDebtModal('${pay.supplierId}')" title="Xem hồ sơ & in đối chiếu công nợ NCC" class="p-1.5 rounded-lg hover:bg-blue-50 text-slate-400 hover:text-blue-600"><i class="fa-solid fa-print"></i></button>
                                 <button type="button" onclick="deleteSupplierPaymentRecord('${pay.supplierId}', '${pay.id}')" title="Xóa & hoàn tác nợ NCC" class="p-1.5 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600"><i class="fa-solid fa-trash-can"></i></button>
                             </td>
                         </tr>
@@ -11277,7 +11307,9 @@
         function renderSuppliersTable() {
             const allSupps = appState.customers.filter(c => c.role === 'SUPPLIER' || c.role === 'BOTH');
             const totalImpAll = allSupps.reduce((s, c) => s + getPartnerLedgerStats(c).totalSupplied, 0);
-            const totalPaidAll = allSupps.reduce((s, c) => s + getPartnerLedgerStats(c).totalPaidToSupp, 0);
+            const totalPaidLedgerAll = (appState.supplierPayments || []).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+            const totalPaidAll = Math.max(totalPaidLedgerAll, allSupps.reduce((s, c) => s + getPartnerLedgerStats(c).totalPaidToSupp, 0));
+            const totalOpeningPaidAll = (appState.supplierPayments || []).filter(x => (x.batchCodes || []).some(k => /đầu kỳ|dau ky|OPENING/i.test(k))).reduce((s, x) => s + (Number(x.amount) || 0), 0);
             const totalDebtAll = allSupps.reduce((s, c) => s + getPartnerLedgerStats(c).payableDebt, 0);
             const debtCount = allSupps.filter(c => getPartnerLedgerStats(c).payableDebt > 0).length;
 
@@ -11296,6 +11328,7 @@
                     <div class="p-3.5 rounded-2xl bg-white border border-emerald-200 shadow-2xs">
                         <div class="text-[10px] font-bold uppercase text-emerald-700">Tổng Đã Thanh Toán NCC</div>
                         <div class="text-base font-black text-emerald-700 mt-0.5">${formatSensitiveVND(totalPaidAll)}</div>
+                        ${totalOpeningPaidAll > 0 ? `<div class="text-[10px] text-slate-500 mt-0.5 whitespace-nowrap">Đầu kỳ: ${formatSensitiveVND(totalOpeningPaidAll)}</div>` : ''}
                     </div>
                     <div onclick="filterSuppliersWithDebtOnly()" title="Click để lọc & liệt kê ngay các Nhà cung cấp LCL đang còn nợ" class="cursor-pointer p-3.5 rounded-2xl bg-white border border-rose-200 hover:border-rose-500 hover:bg-rose-50/40 shadow-2xs transition">
                         <div class="text-[10px] font-bold uppercase text-rose-700 flex items-center justify-between">
@@ -11349,6 +11382,7 @@
                             <td class="py-3 px-3.5 text-right font-bold text-slate-900">${formatSensitiveVND(st.totalSupplied)}<div class="text-[10px] text-slate-400 font-normal">${st.suppliedCount} sản phẩm</div></td>
                             <td class="py-3 px-3.5 text-right font-extrabold ${st.payableDebt > 0 ? 'text-rose-600' : 'text-emerald-600'}">${formatSensitiveVND(st.payableDebt)}</td>
                             <td class="py-3 px-3.5 text-right space-x-1 whitespace-nowrap">
+                                ${st.payableDebt > 0 ? `<button onclick="openCustomerDebtModal('${c.id}')" title="Thanh toán công nợ NCC (Trả hết hoặc tự nhập số tiền)" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-[10px]"><i class="fa-solid fa-money-bill-wave mr-1"></i>Thanh toán</button>` : ''}
                                 <button onclick="openNewImportForSupplier('${c.id}')" title="Nhập hàng mới từ NCC này" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[10px]"><i class="fa-solid fa-plus mr-1"></i>Nhập hàng</button>
                                 <button onclick="openSupplierReturnModal('${c.id}')" title="Trả hàng lỗi / tồn kho cho NCC này" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-[10px]"><i class="fa-solid fa-rotate-left mr-1"></i>Trả hàng</button>
                                 <button onclick="openCustomerModal('${c.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px]"><i class="fa-solid fa-pen"></i></button>
@@ -11357,6 +11391,15 @@
                         </tr>
                     `;
                 }).join('');
+        }
+
+        function openQuickPaySupplierModal() {
+            const debtSupps = appState.customers.filter(c => (c.role === 'SUPPLIER' || c.role === 'BOTH') && getPartnerLedgerStats(c).payableDebt > 0);
+            if (debtSupps.length === 0) {
+                showToast('Hiện không có nhà cung cấp nào đang còn dư nợ!');
+                return;
+            }
+            openCustomerDebtModal(debtSupps[0].id);
         }
 
         function deletePartnerRecord(partnerId) {
