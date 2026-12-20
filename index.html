@@ -2065,12 +2065,12 @@
             <div class="p-3.5 rounded-2xl bg-blue-50/50 border border-blue-200 space-y-2.5">
                 <div class="grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-start">
                     <div class="col-span-1 sm:col-span-2" id="item-qty-wrap">
-                        <label class="block font-bold text-blue-900 mb-1">Số lượng * <span id="item-qty-edit-hint" class="hidden text-[10px] font-normal text-slate-400">(1 SP)</span></label>
+                        <label class="block font-bold text-blue-900 mb-1 whitespace-nowrap">Số lượng * <span id="item-qty-edit-hint" class="hidden"></span></label>
                         <input id="item-qty" type="number" min="1" max="5000" value="1" oninput="onItemQtyOrPriceChange()" onchange="onItemQtyOrPriceChange()" class="w-full px-2.5 py-2 rounded-xl border-2 border-blue-300 bg-white font-black text-blue-800 text-center text-sm focus:border-blue-600 focus:outline-none">
                     </div>
                     <div class="col-span-1 sm:col-span-3" id="item-import-price-wrap">
                         <label class="block font-bold text-slate-800 mb-1">Giá nhập gốc (₫) *</label>
-                        <input id="item-import-price" type="text" value="0" oninput="formatMoneyInput(this); updateItemPriceWords(); onItemImportPaidStatusChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-extrabold text-slate-900 text-right">
+                        <input id="item-import-price" type="text" value="0" oninput="formatMoneyInput(this); autoCalcItemSellPrice15(); updateItemPriceWords(); onItemImportPaidStatusChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-extrabold text-slate-900 text-right">
                         <div id="item-import-price-words" class="text-[10px] italic text-slate-500 mt-0.5 truncate">Không đồng.</div>
                     </div>
                     <div class="col-span-1 sm:col-span-3">
@@ -6441,6 +6441,23 @@
             box.classList.remove('hidden');
         }
 
+        if (!window._itemNameSuggestOutsideBound) {
+            window._itemNameSuggestOutsideBound = true;
+            document.addEventListener('click', function (ev) {
+                const box = document.getElementById('item-name-suggestions');
+                const input = document.getElementById('item-name');
+                if (!box || box.classList.contains('hidden')) return;
+                if (!box.contains(ev.target) && ev.target !== input) {
+                    box.classList.add('hidden');
+                }
+            });
+            document.addEventListener('keydown', function (ev) {
+                if (ev.key === 'Escape') {
+                    document.getElementById('item-name-suggestions')?.classList.add('hidden');
+                }
+            });
+        }
+
         function applyExistingTemplateToItemForm(itemId) {
             const it = appState.items.find(i => i.id === itemId);
             document.getElementById('item-name-suggestions')?.classList.add('hidden');
@@ -6701,6 +6718,14 @@
             if (editId && !isBulkLotEdit) return 1;
             const raw = parseInt(document.getElementById('item-qty')?.value, 10);
             return (!isNaN(raw) && raw >= 1) ? Math.min(5000, raw) : 1;
+        }
+
+        function autoCalcItemSellPrice15() {
+            const imp = parseMoney(document.getElementById('item-import-price')?.value);
+            const sellEl = document.getElementById('item-sell-price');
+            if (!sellEl || imp <= 0) return;
+            const suggested = Math.round((imp * 1.15) / 1000) * 1000;
+            sellEl.value = formatDots(suggested);
         }
 
         function onItemQtyOrPriceChange() {
@@ -7030,6 +7055,23 @@
                         }
                     } else if (targetQty < currentQty) {
                         const removeNeed = currentQty - targetQty;
+                        const okReduce = confirm(
+                            `CẢNH BÁO GIẢM SỐ LƯỢNG LÔ!
+
+` +
+                            `Bạn đang giảm "${name}" từ ${currentQty} SP xuống ${targetQty} SP.
+` +
+                            `Hệ thống sẽ XÓA ${removeNeed} bản ghi sẵn bán khỏi kho!
+
+` +
+                            `Nếu bạn chỉ muốn tách riêng 1 vài chiếc sang giá/ngày nhập khác, hãy bấm HỦY và nhập thêm lô mới thay vì giảm số lượng.
+
+` +
+                            `Bạn có chắc chắn muốn xóa ${removeNeed} SP không?`
+                        );
+                        if (!okReduce) {
+                            return;
+                        }
                         const removableIds = appState.items
                             .filter(it => lotSet.has(it.id) && it.status === 'AVAILABLE')
                             .map(it => it.id);
@@ -7153,6 +7195,8 @@
             if (!editId && window.LCLAutoDraft) window.LCLAutoDraft.clear('NEW_ITEM_IMPORT');
             saveState();
             if (keepOpenForSameInvoice) {
+                const batchCodeEl = document.getElementById('item-import-batch-code');
+                if (batchCodeEl && !batchCodeEl.value.trim()) batchCodeEl.value = importBatchCode;
                 document.getElementById('item-edit-id').value = '';
                 document.getElementById('item-name').value = '';
                 document.getElementById('item-qty').value = '1';
@@ -7170,7 +7214,7 @@
                 updateItemPriceWords();
                 syncItemImportDebtPreview();
                 document.getElementById('item-name').focus();
-                showToast('Đã lưu SP! Tiếp tục nhập SP tiếp theo cùng hóa đơn & NCC.');
+                showToast(`Đã lưu SP vào phiếu ${importBatchCode}! Tiếp tục nhập SP tiếp theo cùng hóa đơn.`);
             } else {
                 closeModal('modal-item');
             }
@@ -8309,9 +8353,11 @@
                 showIntegrityGuardModal(`Không thể xóa sản phẩm <strong>${it.name}</strong> vì đã lập phiếu trả hàng Nhà cung cấp.`);
                 return;
             }
-            if (it.supplierId) {
-                const supp = appState.customers.find(c => c.id === it.supplierId);
-                showIntegrityGuardModal(`Không thể xóa sản phẩm <strong>${it.name}</strong> vì đã phát sinh giao dịch nhập hàng từ Nhà cung cấp <strong>${supp?.name || it.supplierId}</strong> (Phiếu <strong>${it.importBatchCode || 'nhập kho'}</strong>).`);
+            const hasSuppPayAlloc = (appState.supplierPayments || []).some(p =>
+                Array.isArray(p.allocations) && p.allocations.some(a => a.itemId === itemId)
+            );
+            if (hasSuppPayAlloc) {
+                showIntegrityGuardModal(`Không thể xóa sản phẩm <strong>${it.name}</strong> vì đã phát sinh thanh toán riêng gắn với sản phẩm này.`);
                 return;
             }
             openDeleteConfirmModal(
