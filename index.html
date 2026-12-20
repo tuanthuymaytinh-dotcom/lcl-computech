@@ -2005,128 +2005,47 @@
             </div>
             <input type="hidden" id="item-edit-id">
 
-            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                <div class="sm:col-span-5">
-                    <label class="block font-bold text-slate-700 mb-1">Danh mục ngành hàng *</label>
-                    <div class="flex gap-1.5">
-                        <select id="item-category" onchange="onItemCategoryChange()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold"></select>
-                        <button type="button" onclick="toggleInlineCategoryBox('modal-inline-cat-box')" class="px-2.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold shrink-0">+ Mới</button>
+            <!-- KHỐI 1: ĐỊNH DANH SẢN PHẨM & NHÀ CUNG CẤP -->
+            <div class="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200 space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <div class="sm:col-span-4">
+                        <label class="block font-bold text-slate-700 mb-1">Danh mục ngành hàng *</label>
+                        <div class="flex gap-1.5">
+                            <select id="item-category" onchange="onItemCategoryChange()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold"></select>
+                            <button type="button" onclick="toggleInlineCategoryBox('modal-inline-cat-box')" class="px-2.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold shrink-0">+ Mới</button>
+                        </div>
+                    </div>
+                    <div class="sm:col-span-8 relative">
+                        <label class="block font-bold text-slate-700 mb-1">Tên sản phẩm / Linh kiện *</label>
+                        <input id="item-name" type="text" oninput="handleItemNameTypeahead(this.value)" onfocus="handleItemNameTypeahead(this.value)" placeholder="Gõ tên sản phẩm (tự gợi ý SP trùng sẵn trong kho)..." class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold">
+                        <div id="item-name-suggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-white rounded-xl border border-slate-200 shadow-xl max-h-56 overflow-y-auto z-40 divide-y divide-slate-100"></div>
                     </div>
                 </div>
 
-                <div class="sm:col-span-7 relative">
-                    <label class="block font-bold text-slate-700 mb-1">Tên sản phẩm / Linh kiện *</label>
-                    <input id="item-name" type="text" oninput="handleItemNameTypeahead(this.value)" onfocus="handleItemNameTypeahead(this.value)" placeholder="Gõ tên sản phẩm (VD: Laptop Dell 7400, Mainboard ASUS...)" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-semibold">
-                    <div id="item-name-suggestions" class="hidden absolute left-0 right-0 top-full mt-1 bg-white rounded-xl border border-slate-200 shadow-xl max-h-56 overflow-y-auto z-40 divide-y divide-slate-100"></div>
-                </div>
-            </div>
-
-            <div id="modal-inline-cat-box" class="hidden p-2.5 rounded-xl bg-blue-50/70 border border-blue-200 flex items-center gap-2">
-                <input id="modal-new-cat-input" type="text" placeholder="Nhập tên danh mục mới..." class="flex-1 px-3 py-1.5 rounded-lg border border-blue-200 bg-white">
-                <button type="button" onclick="saveInlineCategory('modal-new-cat-input', 'modal-inline-cat-box')" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-bold">Thêm</button>
-                <button type="button" onclick="toggleInlineCategoryBox('modal-inline-cat-box')" class="px-2 py-1.5 rounded-lg bg-white text-slate-600 font-bold">Hủy</button>
-            </div>
-
-            <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-indigo-50/70 border border-indigo-200">
-                <span id="lookup-spec-status-text" class="text-[11px] font-semibold text-indigo-950">Tự động điền cấu hình chuẩn (CPU/RAM/SSD/Thông số) & ảnh thật theo tên SP:</span>
-                <div class="flex flex-wrap gap-1.5">
-                    <button type="button" id="btn-lookup-spec-img" onclick="lookupRealSpecAndImages()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] shadow-2xs">
-                        <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Tra Thông Số & Ảnh
-                    </button>
-                    <button type="button" onclick="openGoogleImagesForCurrentItem()" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-[11px]">
-                        <i class="fa-brands fa-google mr-1 text-red-500"></i> Google Ảnh
-                    </button>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                <div class="sm:col-span-3" id="item-qty-wrap">
-                    <label class="block font-bold text-blue-900 mb-1">Số lượng nhập * <span id="item-qty-edit-hint" class="hidden text-[10px] font-normal text-slate-400">(1 SP)</span></label>
-                    <input id="item-qty" type="number" min="1" max="5000" value="1" oninput="onItemQtyOrPriceChange()" onchange="onItemQtyOrPriceChange()" class="w-full px-3 py-2 rounded-xl border-2 border-blue-300 bg-blue-50/40 font-black text-blue-800 text-center text-sm focus:border-blue-600 focus:outline-none">
-                </div>
-                <div class="sm:col-span-5">
-                    <label class="block font-bold text-slate-700 mb-1">Serial / Service Tag <span class="font-normal text-[10px] text-slate-400">(Nhiều SN cách dấu phẩy)</span></label>
-                    <input id="item-serial" type="text" placeholder="Để trống hoặc SN1, SN2..." class="w-full px-3 py-2 rounded-xl border border-slate-200 font-mono-code">
-                </div>
-                <div class="sm:col-span-4">
-                    <label class="block font-bold text-slate-700 mb-1">Tình trạng ngoại hình</label>
-                    <select id="item-condition" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
-                        <option value="New Seal 100%">New Seal 100% (Hàng Mới)</option>
-                        <option value="Like New 99%">Like New 99% (Cũ đẹp)</option>
-                        <option value="Đẹp 98%">Đẹp 98% (Hàng cũ)</option>
-                        <option value="Trầy nhẹ 95%">Trầy nhẹ 95% (Hàng cũ)</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
-                <div>
-                    <label class="block font-bold text-slate-700 mb-1">Ngày nhập kho</label>
-                    <input id="item-import-date" type="date" class="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold">
-                </div>
-                <div>
-                    <label class="block font-bold text-slate-700 mb-1">Ngày hóa đơn NCC</label>
-                    <input id="item-supp-invoice-date" type="date" class="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold">
-                </div>
-                <div>
-                    <label class="block font-bold text-slate-700 mb-1">Số phiếu / Số hóa đơn NCC</label>
-                    <input id="item-import-batch-code" type="text" placeholder="Trống = tự sinh PN-YYYYMMDD-XX" class="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-mono-code font-bold text-indigo-700">
-                </div>
-            </div>
-
-            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="font-extrabold text-slate-900 text-xs flex items-center gap-1.5">
-                        <i class="fa-solid fa-microchip text-indigo-600"></i> Cấu Hình & Thông Số Kỹ Thuật Chi Tiết (Tự động in kèm tên SP khi xuất bán)
-                    </span>
-                    <span class="text-[10px] text-slate-500">Điền các mục phù hợp với thiết bị (có thể bỏ trống mục không có)</span>
+                <div id="modal-inline-cat-box" class="hidden p-2.5 rounded-xl bg-blue-50/70 border border-blue-200 flex items-center gap-2">
+                    <input id="modal-new-cat-input" type="text" placeholder="Nhập tên danh mục mới..." class="flex-1 px-3 py-1.5 rounded-lg border border-blue-200 bg-white">
+                    <button type="button" onclick="saveInlineCategory('modal-new-cat-input', 'modal-inline-cat-box')" class="px-3 py-1.5 rounded-lg bg-blue-600 text-white font-bold">Thêm</button>
+                    <button type="button" onclick="toggleInlineCategoryBox('modal-inline-cat-box')" class="px-2 py-1.5 rounded-lg bg-white text-slate-600 font-bold">Hủy</button>
                 </div>
 
-                <div id="specs-laptop-pc-group" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">CPU (Vi xử lý)</label>
-                        <input id="item-cpu" type="text" placeholder="VD: Intel Core i5-8365U / Ryzen 5 5600X" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                    <div class="sm:col-span-8">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <label class="font-bold text-slate-800">Nhà cung cấp / Nguồn nhập hàng</label>
+                            <button type="button" onclick="toggleInlineSupplierBox()" class="px-2 py-0.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10px]">+ Thêm NCC Mới</button>
+                        </div>
+                        <select id="item-supplier-select" onchange="onItemSupplierChange()" class="w-full px-3 py-2 rounded-xl border border-amber-200 bg-white font-semibold"></select>
                     </div>
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">RAM (Dung lượng & Bus)</label>
-                        <input id="item-ram" type="text" placeholder="VD: 8GB DDR4 3200MHz / 16GB" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold">
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">Ổ cứng (SSD / HDD)</label>
-                        <input id="item-ssd" type="text" placeholder="VD: SSD NVMe 512GB / HDD 1TB" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold">
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">Card đồ họa (VGA rời / Onboard)</label>
-                        <input id="item-gpu" type="text" placeholder="VD: RTX 3060 12GB / UHD Graphics" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold">
-                    </div>
-                    <div>
-                        <label class="block font-bold text-slate-700 mb-1">Màn hình (Kích thước inch, tấm nền, Hz)</label>
-                        <input id="item-screen" type="text" placeholder="VD: 14 inch FHD IPS / 23.8 inch 100Hz" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold">
-                    </div>
-                    <div>
-                        <label id="specs-single-label" class="block font-bold text-slate-700 mb-1">Thông số khác / Mô tả bổ sung</label>
-                        <input id="item-single-spec" type="text" placeholder="VD: Pin 4h, phím LED, in đảo mặt WiFi..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold">
+                    <div class="sm:col-span-4">
+                        <label class="block font-bold text-slate-700 mb-1">Tình trạng ngoại hình</label>
+                        <select id="item-condition" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white">
+                            <option value="New Seal 100%">New Seal 100% (Hàng Mới)</option>
+                            <option value="Like New 99%">Like New 99% (Cũ đẹp)</option>
+                            <option value="Đẹp 98%">Đẹp 98% (Hàng cũ)</option>
+                            <option value="Trầy nhẹ 95%">Trầy nhẹ 95% (Hàng cũ)</option>
+                        </select>
                     </div>
                 </div>
-                <div id="specs-single-group" class="hidden"></div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
-                <div class="sm:col-span-9">
-                    <label class="block font-bold text-slate-700 mb-1">Link ảnh sản phẩm (Dùng URL từ Google Ảnh để nhẹ Cloud)</label>
-                    <input id="item-image-url" type="text" oninput="previewItemImageUrl(this.value)" onpaste="handlePasteImageIntoItem(event)" placeholder="Dán đường link URL ảnh sản phẩm..." class="w-full px-3 py-2 rounded-xl border border-slate-200">
-                </div>
-                <div class="sm:col-span-3 flex justify-center">
-                    <img id="item-image-preview" src="https://placehold.co/120x90/f1f5f9/64748b?text=LCL+SP" alt="Preview" class="w-24 h-16 object-cover rounded-xl border border-slate-200">
-                </div>
-            </div>
-
-            <div class="space-y-2 p-3 rounded-xl bg-amber-50/60 border border-amber-200">
-                <div class="flex items-center justify-between gap-2">
-                    <label class="font-bold text-slate-800">Nhà cung cấp / Nguồn nhập hàng</label>
-                    <button type="button" onclick="toggleInlineSupplierBox()" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px]">+ Thêm NCC Mới</button>
-                </div>
-                <select id="item-supplier-select" onchange="onItemSupplierChange()" class="w-full px-3 py-2 rounded-xl border border-amber-200 bg-white font-semibold"></select>
 
                 <div id="modal-inline-supp-box" class="hidden p-2.5 rounded-xl bg-white border border-amber-300 space-y-2">
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -2139,72 +2058,154 @@
                         <button type="button" onclick="saveInlineSupplier()" class="px-3 py-1 rounded-lg bg-amber-600 text-white font-bold">Lưu & Chọn NCC Này</button>
                     </div>
                 </div>
-
-                <div id="item-supplier-debt-info" class="hidden text-[11px] pt-1"></div>
+                <div id="item-supplier-debt-info" class="hidden text-[11px]"></div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div id="item-import-price-wrap">
-                    <label class="block font-bold text-slate-700 mb-1">Giá nhập gốc (₫) *</label>
-                    <input id="item-import-price" type="text" value="0" oninput="formatMoneyInput(this); updateItemPriceWords(); onItemImportPaidStatusChange()" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-extrabold text-slate-900">
-                    <div id="item-import-price-words" class="text-[10px] italic text-slate-500 mt-1">Không đồng.</div>
-                </div>
-                <div>
-                    <label class="block font-bold text-slate-700 mb-1">Giá bán lẻ dự kiến (₫) *</label>
-                    <input id="item-sell-price" type="text" value="0" oninput="formatMoneyInput(this); updateItemPriceWords()" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-extrabold text-red-600">
-                    <div id="item-sell-price-words" class="text-[10px] italic text-slate-500 mt-1">Không đồng.</div>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                    <label class="block font-bold text-slate-700 mb-1">BH của NCC (tháng)</label>
-                    <input id="item-supp-warranty" type="number" value="3" class="w-full px-3 py-2 rounded-xl border border-slate-200">
-                </div>
-                <div>
-                    <label class="block font-bold text-slate-700 mb-1">BH bán cho khách (tháng)</label>
-                    <input id="item-cust-warranty" type="number" value="12" class="w-full px-3 py-2 rounded-xl border border-slate-200">
-                </div>
-                <div>
-                    <label class="block font-bold text-slate-700 mb-1">Thanh toán cho NCC</label>
-                    <select id="item-import-paid-status" onchange="onItemImportPaidStatusChange()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white font-semibold">
-                        <option value="PAID">Đã trả đủ 100% tiền NCC</option>
-                        <option value="PARTIAL">Trả trước 1 phần (Nhập số tiền)</option>
-                        <option value="UNPAID">Ghi nợ nguyên phiếu nhập</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
-                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
-                    <div class="sm:col-span-4">
-                        <label class="block text-[11px] font-bold text-emerald-950 mb-1">Số tiền đã trả trước NCC (₫)</label>
-                        <input id="item-import-paid-amount" type="text" value="0" oninput="formatMoneyInput(this); syncItemImportDebtPreview()" class="w-full px-3 py-1.5 rounded-xl border border-emerald-300 bg-white font-extrabold text-emerald-700 text-right">
+            <!-- KHỐI 2: SỐ LƯỢNG, GIÁ NHẬP, GIÁ BÁN & BẢO HÀNH (LIỀN KỀ 1 HÀNG) -->
+            <div class="p-3.5 rounded-2xl bg-blue-50/50 border border-blue-200 space-y-2.5">
+                <div class="grid grid-cols-2 sm:grid-cols-12 gap-2.5 items-start">
+                    <div class="col-span-1 sm:col-span-2" id="item-qty-wrap">
+                        <label class="block font-bold text-blue-900 mb-1">Số lượng * <span id="item-qty-edit-hint" class="hidden text-[10px] font-normal text-slate-400">(1 SP)</span></label>
+                        <input id="item-qty" type="number" min="1" max="5000" value="1" oninput="onItemQtyOrPriceChange()" onchange="onItemQtyOrPriceChange()" class="w-full px-2.5 py-2 rounded-xl border-2 border-blue-300 bg-white font-black text-blue-800 text-center text-sm focus:border-blue-600 focus:outline-none">
                     </div>
-                    <div class="sm:col-span-4">
-                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Hình thức thanh toán</label>
-                        <select id="item-import-pay-method" class="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold">
+                    <div class="col-span-1 sm:col-span-3" id="item-import-price-wrap">
+                        <label class="block font-bold text-slate-800 mb-1">Giá nhập gốc (₫) *</label>
+                        <input id="item-import-price" type="text" value="0" oninput="formatMoneyInput(this); updateItemPriceWords(); onItemImportPaidStatusChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-extrabold text-slate-900 text-right">
+                        <div id="item-import-price-words" class="text-[10px] italic text-slate-500 mt-0.5 truncate">Không đồng.</div>
+                    </div>
+                    <div class="col-span-1 sm:col-span-3">
+                        <label class="block font-bold text-red-700 mb-1">Giá bán lẻ (₫) *</label>
+                        <input id="item-sell-price" type="text" value="0" oninput="formatMoneyInput(this); updateItemPriceWords()" class="w-full px-3 py-2 rounded-xl border border-red-200 bg-white font-extrabold text-red-600 text-right">
+                        <div id="item-sell-price-words" class="text-[10px] italic text-slate-500 mt-0.5 truncate">Không đồng.</div>
+                    </div>
+                    <div class="col-span-1 sm:col-span-2">
+                        <label class="block font-bold text-slate-700 mb-1">BH NCC (th)</label>
+                        <input id="item-supp-warranty" type="number" value="3" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-center font-bold">
+                    </div>
+                    <div class="col-span-1 sm:col-span-2">
+                        <label class="block font-bold text-slate-700 mb-1">BH khách (th)</label>
+                        <input id="item-cust-warranty" type="number" value="12" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-center font-bold">
+                    </div>
+                </div>
+            </div>
+
+            <!-- KHỐI 3: CHỨNG TỪ & THANH TOÁN NCC -->
+            <div class="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200 space-y-2.5">
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Ngày nhập kho</label>
+                        <input id="item-import-date" type="date" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Ngày hóa đơn NCC</label>
+                        <input id="item-supp-invoice-date" type="date" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Số phiếu / HĐ NCC</label>
+                        <input id="item-import-batch-code" type="text" placeholder="Trống = tự sinh PN-..." class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-mono-code font-bold text-indigo-700">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Serial / Service Tag</label>
+                        <input id="item-serial" type="text" placeholder="Cách nhau dấu phẩy" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-mono-code">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center pt-1 border-t border-emerald-200/70">
+                    <div class="sm:col-span-3">
+                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Thanh toán NCC</label>
+                        <select id="item-import-paid-status" onchange="onItemImportPaidStatusChange()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold">
+                            <option value="PAID">Đã trả đủ 100%</option>
+                            <option value="PARTIAL">Trả trước 1 phần</option>
+                            <option value="UNPAID">Ghi nợ nguyên phiếu</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label class="block text-[11px] font-bold text-emerald-950 mb-1">Đã trả trước (₫)</label>
+                        <input id="item-import-paid-amount" type="text" value="0" oninput="formatMoneyInput(this); syncItemImportDebtPreview()" class="w-full px-2.5 py-1.5 rounded-xl border border-emerald-300 bg-white font-extrabold text-emerald-700 text-right">
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label class="block text-[11px] font-bold text-slate-700 mb-1">Hình thức TT</label>
+                        <select id="item-import-pay-method" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold">
                             <option value="Chuyển khoản NH">Chuyển khoản NH</option>
                             <option value="Tiền mặt">Tiền mặt tại quầy</option>
                             <option value="Bù trừ công nợ">Bù trừ công nợ</option>
                         </select>
                     </div>
-                    <div class="sm:col-span-4">
+                    <div class="sm:col-span-3">
                         <label class="block text-[11px] font-bold text-slate-700 mb-1">Còn nợ lại NCC</label>
-                        <div id="item-import-debt-preview" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 font-extrabold text-rose-600 text-right">0 ₫</div>
+                        <div id="item-import-debt-preview" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 font-extrabold text-rose-600 text-right">0&nbsp;₫</div>
                     </div>
                 </div>
                 <div>
-                    <label class="block text-[11px] font-bold text-slate-700 mb-1">Ghi chú thanh toán / nhập hàng (Lưu lịch sử đối chiếu)</label>
-                    <input id="item-import-pay-note" type="text" placeholder="VD: Trả tiền mặt đợt 1, CK MB Bank, ghi chú phiếu nhập..." class="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white">
+                    <input id="item-import-pay-note" type="text" placeholder="Ghi chú thanh toán / nhập hàng (VD: Trả tiền mặt đợt 1, CK MB Bank...)" class="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white">
                 </div>
             </div>
 
-            <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <!-- KHỐI 4: THÔNG SỐ KỸ THUẬT & ẢNH (CÓ NÚT TRA TỰ ĐỘNG) -->
+            <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span id="lookup-spec-status-text" class="text-[11px] font-extrabold text-indigo-950 flex items-center gap-1.5">
+                        <i class="fa-solid fa-microchip text-indigo-600"></i> Cấu Hình, Thông Số Kỹ Thuật & Ảnh Sản Phẩm
+                    </span>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" id="btn-lookup-spec-img" onclick="lookupRealSpecAndImages()" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px]">
+                            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Tra Thông Số & Ảnh
+                        </button>
+                        <button type="button" onclick="openGoogleImagesForCurrentItem()" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-[11px]">
+                            <i class="fa-brands fa-google mr-1 text-red-500"></i> Google Ảnh
+                        </button>
+                    </div>
+                </div>
+
+                <div id="specs-laptop-pc-group" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">CPU (Vi xử lý)</label>
+                        <input id="item-cpu" type="text" placeholder="VD: Core i5-8365U / Ryzen 5 5600X" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">RAM (Dung lượng & Bus)</label>
+                        <input id="item-ram" type="text" placeholder="VD: 8GB DDR4 3200MHz" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Ổ cứng (SSD / HDD)</label>
+                        <input id="item-ssd" type="text" placeholder="VD: SSD NVMe 512GB" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Card đồ họa (VGA)</label>
+                        <input id="item-gpu" type="text" placeholder="VD: RTX 3060 12GB" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white font-semibold">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1">Màn hình</label>
+                        <input id="item-screen" type="text" placeholder="VD: 23.8 inch FHD 100Hz" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white font-semibold">
+                    </div>
+                    <div>
+                        <label id="specs-single-label" class="block font-bold text-slate-700 mb-1">Thông số khác / Mô tả</label>
+                        <input id="item-single-spec" type="text" placeholder="VD: Cáp 10m 4K@60Hz..." class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white font-semibold">
+                    </div>
+                </div>
+                <div id="specs-single-group" class="hidden"></div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center pt-1">
+                    <div class="sm:col-span-10">
+                        <label class="block font-bold text-slate-700 mb-1">Link ảnh sản phẩm (URL nhẹ Cloud)</label>
+                        <input id="item-image-url" type="text" oninput="previewItemImageUrl(this.value)" onpaste="handlePasteImageIntoItem(event)" placeholder="Dán đường link URL ảnh sản phẩm..." class="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white">
+                    </div>
+                    <div class="sm:col-span-2 flex justify-center">
+                        <img id="item-image-preview" src="https://placehold.co/120x90/f1f5f9/64748b?text=LCL+SP" alt="Preview" class="w-20 h-14 object-cover rounded-xl border border-slate-200">
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap justify-between items-center gap-2 pt-3 border-t border-slate-100">
                 <button type="button" onclick="closeModal('modal-item')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">Đóng</button>
-                <button type="button" onclick="saveInventoryItem()" class="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold">
-                    <i class="fa-solid fa-floppy-disk mr-1"></i> Lưu Vào Kho Hàng
-                </button>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="saveInventoryItem(true)" title="Lưu SP này và giữ nguyên NCC / Ngày nhập / Số phiếu để nhập tiếp SP khác cùng hóa đơn!" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold">
+                        <i class="fa-solid fa-plus-circle mr-1"></i> Lưu & Thêm SP Cùng Hóa Đơn
+                    </button>
+                    <button type="button" onclick="saveInventoryItem(false)" class="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold">
+                        <i class="fa-solid fa-floppy-disk mr-1"></i> Lưu & Đóng
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -6899,7 +6900,7 @@
             }
         }
 
-        function saveInventoryItem() {
+        function saveInventoryItem(keepOpenForSameInvoice = false) {
             const editId = document.getElementById('item-edit-id').value;
             const category = document.getElementById('item-category').value;
             const name = (document.getElementById('item-name').value || '').trim();
@@ -7151,7 +7152,28 @@
 
             if (!editId && window.LCLAutoDraft) window.LCLAutoDraft.clear('NEW_ITEM_IMPORT');
             saveState();
-            closeModal('modal-item');
+            if (keepOpenForSameInvoice) {
+                document.getElementById('item-edit-id').value = '';
+                document.getElementById('item-name').value = '';
+                document.getElementById('item-qty').value = '1';
+                document.getElementById('item-serial').value = '';
+                document.getElementById('item-import-price').value = '0';
+                document.getElementById('item-sell-price').value = '0';
+                document.getElementById('item-cpu').value = '';
+                document.getElementById('item-ram').value = '';
+                document.getElementById('item-ssd').value = '';
+                document.getElementById('item-gpu').value = '';
+                document.getElementById('item-screen').value = '';
+                document.getElementById('item-single-spec').value = '';
+                document.getElementById('item-image-url').value = '';
+                previewItemImageUrl('');
+                updateItemPriceWords();
+                syncItemImportDebtPreview();
+                document.getElementById('item-name').focus();
+                showToast('Đã lưu SP! Tiếp tục nhập SP tiếp theo cùng hóa đơn & NCC.');
+            } else {
+                closeModal('modal-item');
+            }
             renderInventory();
             renderSuppliersTable();
             renderCustomersTable();
