@@ -8027,57 +8027,105 @@
             }
         }
 
+        let _saleCartDragIdx = null;
+        window.onSaleCartDragStart = (e, idx) => {
+            _saleCartDragIdx = idx;
+            e.dataTransfer.effectAllowed = 'move';
+            e.currentTarget.classList.add('opacity-50', 'bg-indigo-50');
+        };
+        window.onSaleCartDragOver = (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+        };
+        window.onSaleCartDrop = (e, targetIdx) => {
+            e.preventDefault();
+            if (_saleCartDragIdx === null || _saleCartDragIdx === targetIdx) return;
+            const [moved] = salesCart.splice(_saleCartDragIdx, 1);
+            salesCart.splice(targetIdx, 0, moved);
+            _saleCartDragIdx = null;
+            renderSalesCart();
+        };
+        window.onSaleCartDragEnd = (e) => {
+            _saleCartDragIdx = null;
+            e.currentTarget.classList.remove('opacity-50', 'bg-indigo-50');
+        };
+        window.moveSaleCartItem = (idx, dir) => {
+            const next = idx + dir;
+            if (next < 0 || next >= salesCart.length) return;
+            const [moved] = salesCart.splice(idx, 1);
+            salesCart.splice(next, 0, moved);
+            renderSalesCart();
+        };
+
         function renderSalesCart() {
             const box = document.getElementById('sales-cart-items');
             if (!box) return;
-            box.innerHTML = salesCart.length === 0
-                ? `<div class="py-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">Click vào tên sản phẩm bên cột trái (hoặc từ mục Dựng Bộ PC) để đưa vào phiếu xuất.</div>`
-                : salesCart.map((c, idx) => {
+            if (salesCart.length === 0) {
+                box.innerHTML = `<div class="py-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">Click vào tên sản phẩm bên cột trái (hoặc từ mục Dựng Bộ PC) để đưa vào phiếu xuất.</div>`;
+            } else {
+                const rows = salesCart.map((c, idx) => {
                     const qty = Math.max(1, Number(c.qty) || 1);
                     const maxQ = Math.max(qty, Number(c.maxQty) || 1);
                     const lineTotal = qty * (Number(c.price) || 0);
                     const hasNote = Boolean((c.note || '').trim()) || Boolean(c.showNote);
                     return `
-                        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
-                            <div class="flex items-start justify-between gap-2">
-                                <div class="font-bold text-slate-900 leading-snug">
-                                    ${idx + 1}. ${c.name}
-                                    ${c.serial && qty === 1 ? `<span class="font-mono-code text-[10px] text-blue-700">(${c.serial})</span>` : `<span class="text-[10px] text-slate-500 font-normal">(Tồn khả dụng: ${maxQ})</span>`}
-                                    ${c.specsText ? `<div class="text-[10px] text-indigo-700 font-semibold mt-0.5">${c.specsText}</div>` : ''}
+                        <tr draggable="true"
+                            ondragstart="onSaleCartDragStart(event, ${idx})"
+                            ondragover="onSaleCartDragOver(event)"
+                            ondrop="onSaleCartDrop(event, ${idx})"
+                            ondragend="onSaleCartDragEnd(event)"
+                            class="border-b border-slate-200/80 hover:bg-indigo-50/40 transition group">
+                            <td class="py-1.5 px-1 text-center align-middle whitespace-nowrap select-none">
+                                <span title="Kéo thả để đổi thứ tự" class="cursor-grab text-slate-400 hover:text-indigo-600 mr-0.5"><i class="fa-solid fa-grip-vertical"></i></span>
+                                <span class="text-[11px] font-bold text-slate-500">${idx + 1}</span>
+                            </td>
+                            <td class="py-1.5 px-1.5 align-middle min-w-[150px]">
+                                <div class="font-bold text-slate-900 leading-tight text-[11px]">
+                                    ${c.name}
+                                    ${c.serial && qty === 1
+                                        ? `<span class="font-mono-code text-[10px] text-blue-700 font-normal">(${c.serial})</span>`
+                                        : `<span class="text-[10px] text-slate-400 font-normal">(Tồn: ${maxQ})</span>`}
                                 </div>
-                                <div class="flex items-center gap-1.5 shrink-0">
-                                    <button type="button" onclick="toggleSaleCartItemNote(${idx})" title="Thêm quà tặng kèm / ghi chú bảo hành" class="px-2 py-0.5 rounded-lg border ${hasNote ? 'bg-amber-100 border-amber-300 text-amber-900' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'} font-bold text-[10px]">
-                                        <i class="fa-solid fa-gift mr-0.5"></i>${hasNote ? 'Ẩn ghi chú' : '+ Quà tặng / Ghi chú'}
-                                    </button>
-                                    <button type="button" onclick="removeSaleCartItem(${idx})" title="Gỡ khỏi giỏ" class="text-rose-600 hover:text-rose-800 font-bold px-1"><i class="fa-solid fa-xmark"></i></button>
-                                </div>
-                            </div>
-                            <div class="grid grid-cols-12 gap-2 items-end">
-                                <div class="col-span-3">
-                                    <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Số lượng (SL)</label>
-                                    <input type="number" min="1" max="${maxQ}" value="${qty}" onchange="updateSaleCartField(${idx}, 'qty', this.value)" class="w-full px-2 py-1 rounded-lg border border-indigo-300 bg-white font-extrabold text-center text-indigo-700">
-                                </div>
-                                <div class="col-span-4">
-                                    <label class="block text-[10px] font-bold text-slate-500 mb-0.5">Đơn giá bán (₫)</label>
-                                    <input type="text" value="${formatDots(c.price)}" oninput="formatMoneyInput(this); updateSaleCartField(${idx}, 'price', this.value)" class="w-full px-2 py-1 rounded-lg border border-slate-300 bg-white font-bold text-red-600 text-right">
-                                </div>
-                                <div class="col-span-2">
-                                    <label class="block text-[10px] font-bold text-slate-500 mb-0.5">BH (th)</label>
-                                    <input type="number" min="0" value="${c.warrantyMonths}" onchange="updateSaleCartField(${idx}, 'warrantyMonths', this.value)" class="w-full px-1.5 py-1 rounded-lg border border-slate-300 bg-white font-bold text-center">
-                                </div>
-                                <div class="col-span-3 text-right">
-                                    <div class="text-[10px] text-slate-500">Thành tiền</div>
-                                    <div id="sale-cart-line-total-${idx}" class="py-1 font-extrabold text-slate-900 truncate">${formatVND(lineTotal)}</div>
-                                </div>
-                            </div>
-                            ${hasNote ? `
-                                <div>
-                                    <input type="text" value="${(c.note || '').replace(/"/g, '&quot;')}" oninput="updateSaleCartField(${idx}, 'note', this.value)" placeholder="VD: Tặng chuột không dây + túi chống sốc, cài sẵn phần mềm..." class="w-full px-2.5 py-1 rounded-lg border border-amber-300 bg-white text-[11px]">
-                                </div>
-                            ` : ''}
-                        </div>
-                    `;
+                                ${hasNote ? `<div class="mt-1"><input type="text" value="${(c.note || '').replace(/"/g, '&quot;')}" oninput="updateSaleCartField(${idx}, 'note', this.value)" placeholder="Quà tặng / ghi chú BH..." class="w-full px-2 py-0.5 rounded border border-amber-300 bg-amber-50/60 text-[10px]"></div>` : ''}
+                            </td>
+                            <td class="py-1.5 px-1 align-middle text-center">
+                                <input type="number" min="1" max="${maxQ}" value="${qty}" onchange="updateSaleCartField(${idx}, 'qty', this.value)" class="w-12 px-1 py-0.5 rounded border border-indigo-300 bg-white font-extrabold text-center text-indigo-700 text-[11px]">
+                            </td>
+                            <td class="py-1.5 px-1 align-middle text-right">
+                                <input type="text" value="${formatDots(c.price)}" oninput="formatMoneyInput(this); updateSaleCartField(${idx}, 'price', this.value)" class="w-20 px-1.5 py-0.5 rounded border border-slate-300 bg-white font-bold text-red-600 text-right text-[11px]">
+                            </td>
+                            <td class="py-1.5 px-1 align-middle text-center">
+                                <input type="number" min="0" value="${c.warrantyMonths}" onchange="updateSaleCartField(${idx}, 'warrantyMonths', this.value)" class="w-10 px-1 py-0.5 rounded border border-slate-300 bg-white font-bold text-center text-[11px]">
+                            </td>
+                            <td class="py-1.5 px-1.5 align-middle text-right whitespace-nowrap">
+                                <span id="sale-cart-line-total-${idx}" class="font-extrabold text-slate-900 text-[11px]">${formatDots(lineTotal)}</span>
+                            </td>
+                            <td class="py-1.5 px-1 align-middle text-center whitespace-nowrap">
+                                <button type="button" onclick="moveSaleCartItem(${idx}, -1)" title="Lên" class="text-slate-400 hover:text-indigo-600 px-0.5 text-[10px]" ${idx === 0 ? 'disabled' : ''}><i class="fa-solid fa-chevron-up"></i></button>
+                                <button type="button" onclick="moveSaleCartItem(${idx}, 1)" title="Xuống" class="text-slate-400 hover:text-indigo-600 px-0.5 text-[10px]" ${idx === salesCart.length - 1 ? 'disabled' : ''}><i class="fa-solid fa-chevron-down"></i></button>
+                                <button type="button" onclick="toggleSaleCartItemNote(${idx})" title="Quà tặng / Ghi chú" class="${hasNote ? 'text-amber-600' : 'text-slate-400 hover:text-amber-600'} px-0.5 text-[10px]"><i class="fa-solid fa-gift"></i></button>
+                                <button type="button" onclick="removeSaleCartItem(${idx})" title="Gỡ khỏi giỏ" class="text-rose-500 hover:text-rose-700 px-0.5 text-[11px]"><i class="fa-solid fa-xmark"></i></button>
+                            </td>
+                        </tr>`;
                 }).join('');
+                box.innerHTML = `
+                    <div class="border border-slate-200 rounded-xl overflow-x-auto bg-white max-h-[380px] overflow-y-auto">
+                        <table class="w-full text-[11px] border-collapse">
+                            <thead class="bg-slate-100 text-slate-600 sticky top-0 z-10 border-b border-slate-200">
+                                <tr>
+                                    <th class="py-1.5 px-1 text-center w-10">⋮⋮</th>
+                                    <th class="py-1.5 px-1.5 text-left">Tên sản phẩm</th>
+                                    <th class="py-1.5 px-1 text-center w-12">SL</th>
+                                    <th class="py-1.5 px-1 text-right w-22">Đơn giá</th>
+                                    <th class="py-1.5 px-1 text-center w-11">BH</th>
+                                    <th class="py-1.5 px-1.5 text-right w-20">T.Tiền</th>
+                                    <th class="py-1.5 px-1 text-center w-16">Sắp xếp</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rows}</tbody>
+                        </table>
+                    </div>`;
+            }
             syncSalesComboBar();
             recalcSalesCartTotals(true);
         }
@@ -8443,7 +8491,7 @@
                                         const oi = g.sample;
                                         return `
                                             <div class="text-[11px]">
-                                                <span onclick="openItemTimelineModal('${oi.itemId}')" class="cursor-pointer font-semibold text-slate-800 hover:text-blue-600">• ${oi.name}</span>${(() => { const invR = appState.items.find(x => x.id === oi.itemId); const spT = oi.specsText || (invR ? getItemFullSpecs(invR) : ''); return spT ? ` <span class="text-[10px] text-indigo-700 font-medium">(${spT})</span>` : ''; })()}
+                                                <span onclick="openItemTimelineModal('${oi.itemId}')" class="cursor-pointer font-semibold text-slate-800 hover:text-blue-600">• ${oi.name}</span>
                                                 ${g.count > 1
                                                     ? `<span class="px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-800 font-extrabold text-[10px]">SL: ${g.count}</span>`
                                                     : `<span class="font-mono-code text-[10px] text-slate-400">(${oi.serial || 'Không SN'})</span>`
@@ -13868,12 +13916,8 @@ QUY TẮC BẮT BUỘC ĐỌC ĐÚNG HÀNG NGANG & CHỐNG TRƯỢT GIÁ:
             }
 
             // Datalist gợi ý tên sản phẩm có sẵn trong kho (kèm danh sách chuẩn hóa để tự khớp gần đúng)
-            let dl = document.getElementById('ai-existing-item-names');
-            if (!dl) {
-                dl = document.createElement('datalist');
-                dl.id = 'ai-existing-item-names';
-                document.body.appendChild(dl);
-            }
+            const oldDl = document.getElementById('ai-existing-item-names');
+            if (oldDl) oldDl.remove();
             const existingStockMap = new Map();
             (appState.items || []).forEach(it => {
                 const nm = (it.name || '').trim();
@@ -13887,7 +13931,7 @@ QUY TẮC BẮT BUỘC ĐỌC ĐÚNG HÀNG NGANG & CHỐNG TRƯỢT GIÁ:
                 }
             });
             const uniqueStockList = Array.from(existingStockMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-            dl.innerHTML = uniqueStockList.map(x => `<option value="${x.name.replace(/"/g, '&quot;')}">${x.category ? x.category + ' • ' : ''}Tồn: ${x.count} SP</option>`).join('');
+
 
             const normTokens = (s) => String(s || '')
                 .toLowerCase()
@@ -14710,11 +14754,31 @@ QUY TẮC BẮT BUỘC ĐỌC ĐÚNG HÀNG NGANG & CHỐNG TRƯỢT GIÁ:
                         </thead>
                         <tbody>
                             ${rowsHtml}
+                            <tr>
+                                <td colspan="4" class="border border-slate-400 py-1.5 px-2 text-right font-semibold">Tổng tiền hàng:</td>
+                                <td class="border border-slate-400 py-1.5 px-2 text-right font-bold whitespace-nowrap">${formatDots(subtotalVal)}</td>
+                                <td class="border border-slate-400 py-1.5 px-2"></td>
+                            </tr>
                             ${discountVal > 0 ? `<tr>
                                 <td colspan="4" class="border border-slate-400 py-1.5 px-2 text-right font-semibold">Chiết khấu / Giảm giá:</td>
-                                <td class="border border-slate-400 py-1.5 px-2 text-right whitespace-nowrap">${formatDots(discountVal)}</td>
+                                <td class="border border-slate-400 py-1.5 px-2 text-right whitespace-nowrap">-${formatDots(discountVal)}</td>
                                 <td class="border border-slate-400 py-1.5 px-2"></td>
                             </tr>` : ''}
+                            <tr class="bg-slate-50">
+                                <td colspan="4" class="border border-slate-400 py-1.5 px-2 text-right font-extrabold text-slate-900">Khách cần thanh toán:</td>
+                                <td class="border border-slate-400 py-1.5 px-2 text-right font-extrabold text-red-700 whitespace-nowrap">${formatDots(o.total || 0)}</td>
+                                <td class="border border-slate-400 py-1.5 px-2"></td>
+                            </tr>
+                            <tr>
+                                <td colspan="4" class="border border-slate-400 py-1.5 px-2 text-right font-semibold">Khách đã thanh toán:</td>
+                                <td class="border border-slate-400 py-1.5 px-2 text-right font-bold text-emerald-700 whitespace-nowrap">${formatDots(o.paidAmount || 0)}</td>
+                                <td class="border border-slate-400 py-1.5 px-2"></td>
+                            </tr>
+                            <tr>
+                                <td colspan="4" class="border border-slate-400 py-1.5 px-2 text-right font-extrabold">Còn nợ lại trên phiếu này:</td>
+                                <td class="border border-slate-400 py-1.5 px-2 text-right font-extrabold ${debt > 0 ? 'text-rose-700' : 'text-emerald-700'} whitespace-nowrap">${formatDots(debt)}</td>
+                                <td class="border border-slate-400 py-1.5 px-2"></td>
+                            </tr>
                             <tr class="font-extrabold text-sm">
                                 <td colspan="4" class="border border-slate-400 py-2 px-2 text-center">Tổng:</td>
                                 <td class="border border-slate-400 py-2 px-2 text-right whitespace-nowrap">${formatDots(o.total)}</td>
