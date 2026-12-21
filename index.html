@@ -869,6 +869,35 @@
                                 </div>
                             </div>
 
+                            <!-- Combo PC Quick Merge Bar -->
+                            <div id="sales-combo-bar" class="hidden p-3 rounded-xl bg-indigo-50/80 border border-indigo-200 space-y-2 text-xs">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <span class="font-extrabold text-indigo-950"><i class="fa-solid fa-layer-group text-indigo-600 mr-1"></i>Gom giỏ thành 1 Bộ PC / Combo trọn gói</span>
+                                    <button type="button" id="btn-toggle-combo-form" onclick="toggleSalesComboBox()" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px]">
+                                        + Gom thành Bộ PC Combo
+                                    </button>
+                                </div>
+                                <div id="sales-combo-form" class="hidden space-y-2 pt-2 border-t border-indigo-200/70">
+                                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                                        <div class="sm:col-span-7">
+                                            <label class="block text-[10px] font-bold text-indigo-900 mb-0.5">Tên Bộ PC / Combo hiển thị trên hóa đơn *</label>
+                                            <input id="sales-combo-title" type="text" value="Bộ PC LCL Trọn Gói" placeholder="VD: Bộ PC Văn Phòng i5 / 8GB / 256GB / Màn 24&quot;" class="w-full px-2.5 py-1.5 rounded-lg border border-indigo-300 bg-white font-bold text-slate-900">
+                                        </div>
+                                        <div class="sm:col-span-5">
+                                            <label class="block text-[10px] font-bold text-red-700 mb-0.5">Giá bán trọn gói cả bộ (₫) *</label>
+                                            <input id="sales-combo-total-price" type="text" value="0" oninput="formatMoneyInput(this); updateSalesComboPreview()" class="w-full px-2.5 py-1.5 rounded-lg border-2 border-red-300 bg-white font-black text-red-600 text-right">
+                                        </div>
+                                    </div>
+                                    <div id="sales-combo-margin-preview" class="text-[11px] font-semibold text-indigo-900 bg-white/80 px-2.5 py-1.5 rounded-lg border border-indigo-100"></div>
+                                    <div class="flex flex-wrap justify-end gap-1.5">
+                                        <button type="button" onclick="ungroupSalesCombo()" class="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-[11px]">Bỏ gộp (Tách lẻ)</button>
+                                        <button type="button" onclick="applySalesComboMerge()" class="px-3.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px]">
+                                            <i class="fa-solid fa-check mr-1"></i> Áp dụng Combo & Phân bổ giá vốn
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
                             <!-- Cart Items -->
                             <div id="sales-cart-items" class="space-y-2.5"></div>
 
@@ -2245,6 +2274,35 @@
                         <i class="fa-solid fa-floppy-disk mr-1"></i> Lưu & Đóng
                     </button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 1B: Sửa Giao Dịch Thanh Toán Công Nợ NCC (Thay prompt() của Chrome) -->
+    <div id="modal-edit-supp-payment" class="app-modal fixed inset-0 z-[85] bg-slate-900/65 backdrop-blur-xs hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 text-xs border border-indigo-200">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="font-extrabold text-slate-900 text-sm flex items-center gap-2">
+                    <i class="fa-solid fa-pen-to-square text-indigo-600"></i> Sửa Giao Dịch Thanh Toán NCC
+                </h3>
+                <button type="button" onclick="closeModal('modal-edit-supp-payment')" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <input type="hidden" id="edit-supp-pay-partner-id">
+            <input type="hidden" id="edit-supp-pay-id">
+            <div id="edit-supp-pay-meta" class="text-[11px] text-slate-500"></div>
+            <div>
+                <label class="block font-bold text-slate-700 mb-1">Số tiền thanh toán (₫) *</label>
+                <input id="edit-supp-pay-amount" type="text" oninput="formatMoneyInput(this)" class="w-full px-3 py-2 rounded-xl border-2 border-indigo-300 bg-white font-black text-emerald-700 text-right text-sm focus:border-indigo-600 focus:outline-none">
+            </div>
+            <div>
+                <label class="block font-bold text-slate-700 mb-1">Ghi chú thanh toán</label>
+                <input id="edit-supp-pay-note" type="text" placeholder="VD: CK MB Bank đợt 1..." class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-semibold">
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" onclick="closeModal('modal-edit-supp-payment')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">Hủy</button>
+                <button type="button" onclick="saveEditedSupplierPayment()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold shadow-xs">
+                    <i class="fa-solid fa-floppy-disk mr-1"></i> Lưu Thay Đổi
+                </button>
             </div>
         </div>
     </div>
@@ -4417,19 +4475,30 @@
             if (!Array.isArray(appState.supplierPayments)) return;
             const payRec = appState.supplierPayments.find(x => x.id === payId);
             if (!payRec) return;
-            const newAmtStr = prompt(`Sửa số tiền thanh toán cho giao dịch ngày ${formatDate(payRec.date)} (VNĐ):`, String(payRec.amount || 0));
-            if (newAmtStr === null) return;
-            const newAmt = parseMoney(newAmtStr);
+            document.getElementById('edit-supp-pay-partner-id').value = partnerId;
+            document.getElementById('edit-supp-pay-id').value = payId;
+            document.getElementById('edit-supp-pay-meta').textContent = `Giao dịch ngày ${formatDate(payRec.date)} • ${(payRec.batchCodes || []).join(', ') || 'Theo tổng nợ'}`;
+            document.getElementById('edit-supp-pay-amount').value = formatDots(payRec.amount || 0);
+            document.getElementById('edit-supp-pay-note').value = payRec.note || '';
+            openModal('modal-edit-supp-payment');
+            setTimeout(() => document.getElementById('edit-supp-pay-amount')?.focus(), 80);
+        }
+
+        function saveEditedSupplierPayment() {
+            const partnerId = document.getElementById('edit-supp-pay-partner-id').value;
+            const payId = document.getElementById('edit-supp-pay-id').value;
+            const payRec = (appState.supplierPayments || []).find(x => x.id === payId);
+            if (!payRec) return;
+            const newAmt = parseMoney(document.getElementById('edit-supp-pay-amount').value);
             if (newAmt <= 0) {
                 showToast('Số tiền thanh toán phải lớn hơn 0!', 'error');
                 return;
             }
-            const newNote = prompt('Sửa ghi chú thanh toán:', payRec.note || '');
-            if (newNote === null) return;
-
+            const newNote = (document.getElementById('edit-supp-pay-note').value || '').trim();
             payRec.amount = newAmt;
-            payRec.note = newNote.trim();
+            payRec.note = newNote;
             saveState();
+            closeModal('modal-edit-supp-payment');
             openCustomerDebtModal(partnerId);
             renderDashboard();
             renderSuppliersTable();
@@ -7387,23 +7456,6 @@
                         }
                     } else if (targetQty < currentQty) {
                         const removeNeed = currentQty - targetQty;
-                        const okReduce = confirm(
-                            `CẢNH BÁO GIẢM SỐ LƯỢNG LÔ!
-
-` +
-                            `Bạn đang giảm "${name}" từ ${currentQty} SP xuống ${targetQty} SP.
-` +
-                            `Hệ thống sẽ XÓA ${removeNeed} bản ghi sẵn bán khỏi kho!
-
-` +
-                            `Nếu bạn chỉ muốn tách riêng 1 vài chiếc sang giá/ngày nhập khác, hãy bấm HỦY và nhập thêm lô mới thay vì giảm số lượng.
-
-` +
-                            `Bạn có chắc chắn muốn xóa ${removeNeed} SP không?`
-                        );
-                        if (!okReduce) {
-                            return;
-                        }
                         const removableIds = appState.items
                             .filter(it => lotSet.has(it.id) && it.status === 'AVAILABLE')
                             .map(it => it.id);
@@ -8018,7 +8070,155 @@
                         </div>
                     `;
                 }).join('');
+            syncSalesComboBar();
             recalcSalesCartTotals(true);
+        }
+
+        function getSalesCartEstimatedCost() {
+            let totalCost = 0;
+            salesCart.forEach(c => {
+                const qty = Math.max(1, Number(c.qty) || 1);
+                let unitCost = 0;
+                if (Array.isArray(c.candidateIds) && c.candidateIds.length > 0) {
+                    const picked = c.candidateIds.slice(0, qty);
+                    const sumPicked = picked.reduce((s, id) => {
+                        const inv = appState.items.find(i => i.id === id);
+                        return s + (inv ? getItemTotalCost(inv) : 0);
+                    }, 0);
+                    totalCost += sumPicked;
+                    return;
+                }
+                const inv = appState.items.find(i => i.id === c.itemId);
+                unitCost = inv ? getItemTotalCost(inv) : 0;
+                totalCost += unitCost * qty;
+            });
+            return totalCost;
+        }
+
+        function syncSalesComboBar() {
+            const bar = document.getElementById('sales-combo-bar');
+            if (!bar) return;
+            const totalUnits = salesCart.reduce((s, c) => s + Math.max(1, Number(c.qty) || 1), 0);
+            const hasCombo = salesCart.some(c => Boolean(c.comboGroupId));
+            if (salesCart.length >= 2 || totalUnits >= 2 || hasCombo) {
+                bar.classList.remove('hidden');
+                const btn = document.getElementById('btn-toggle-combo-form');
+                if (btn) {
+                    btn.innerHTML = hasCombo
+                        ? '<i class="fa-solid fa-pen mr-1"></i> Sửa Bộ PC Combo'
+                        : '+ Gom thành Bộ PC Combo';
+                }
+                updateSalesComboPreview();
+            } else {
+                bar.classList.add('hidden');
+                document.getElementById('sales-combo-form')?.classList.add('hidden');
+            }
+        }
+
+        function toggleSalesComboBox() {
+            const form = document.getElementById('sales-combo-form');
+            if (!form) return;
+            const isOpening = form.classList.contains('hidden');
+            form.classList.toggle('hidden');
+            if (isOpening) {
+                const sub = salesCart.reduce((s, c) => s + (Math.max(1, Number(c.qty) || 1) * (Number(c.price) || 0)), 0);
+                const priceInp = document.getElementById('sales-combo-total-price');
+                if (priceInp && parseMoney(priceInp.value) <= 0) {
+                    priceInp.value = formatDots(sub);
+                }
+                const existing = salesCart.find(c => c.comboTitle);
+                if (existing) {
+                    const tInp = document.getElementById('sales-combo-title');
+                    if (tInp) tInp.value = existing.comboTitle;
+                }
+                updateSalesComboPreview();
+                setTimeout(() => document.getElementById('sales-combo-total-price')?.focus(), 60);
+            }
+        }
+
+        function updateSalesComboPreview() {
+            const el = document.getElementById('sales-combo-margin-preview');
+            if (!el) return;
+            const comboPrice = Math.max(0, parseMoney(document.getElementById('sales-combo-total-price')?.value));
+            if (isMaskedMode()) {
+                el.innerHTML = `Giá bán trọn gói: <strong class="text-red-600">${formatVND(comboPrice)}</strong> • <em>(Giá vốn & lãi chỉ hiển thị cho Quản trị)</em>`;
+                return;
+            }
+            const totalCost = getSalesCartEstimatedCost();
+            const profit = comboPrice - totalCost;
+            const margin = comboPrice > 0 ? ((profit / comboPrice) * 100).toFixed(1) : '0.0';
+            el.innerHTML = `Giá vốn gốc cả bộ: <strong>${formatVND(totalCost)}</strong> • Lãi gộp dự kiến: <strong class="${profit >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${profit >= 0 ? '+' : ''}${formatVND(profit)} (${margin}%)</strong> <span class="text-slate-500">• Doanh thu sẽ tự phân bổ theo tỷ trọng giá vốn</span>`;
+        }
+
+        function applySalesComboMerge() {
+            if (salesCart.length === 0) {
+                showToast('Giỏ hàng đang trống!', 'error');
+                return;
+            }
+            const title = (document.getElementById('sales-combo-title')?.value || '').trim() || 'Bộ PC LCL Trọn Gói';
+            const comboPrice = Math.max(0, parseMoney(document.getElementById('sales-combo-total-price')?.value));
+            if (comboPrice <= 0) {
+                showToast('Vui lòng nhập giá bán trọn gói cả bộ lớn hơn 0!', 'error');
+                return;
+            }
+
+            // Tính giá vốn từng dòng để phân bổ doanh thu theo tỷ trọng giá vốn (Weighted Cost Allocation)
+            const lineCosts = salesCart.map(c => {
+                const qty = Math.max(1, Number(c.qty) || 1);
+                if (Array.isArray(c.candidateIds) && c.candidateIds.length > 0) {
+                    return c.candidateIds.slice(0, qty).reduce((s, id) => {
+                        const inv = appState.items.find(i => i.id === id);
+                        return s + (inv ? getItemTotalCost(inv) : 0);
+                    }, 0);
+                }
+                const inv = appState.items.find(i => i.id === c.itemId);
+                return (inv ? getItemTotalCost(inv) : 0) * qty;
+            });
+            const totalCost = lineCosts.reduce((s, x) => s + x, 0);
+            const fallbackTotal = salesCart.reduce((s, c) => s + (Math.max(1, Number(c.qty) || 1) * (Number(c.price) || 0)), 0) || salesCart.length;
+
+            const comboGroupId = 'CB-' + Date.now().toString().slice(-5);
+            const summaryParts = salesCart.map(c => `${c.name}${Math.max(1, Number(c.qty) || 1) > 1 ? ' x' + c.qty : ''}`);
+            const comboSummary = summaryParts.join(' • ');
+
+            let allocatedSum = 0;
+            salesCart.forEach((c, idx) => {
+                const qty = Math.max(1, Number(c.qty) || 1);
+                const weight = totalCost > 0
+                    ? (lineCosts[idx] / totalCost)
+                    : ((qty * (Number(c.price) || 1)) / fallbackTotal);
+                let lineRev = (idx === salesCart.length - 1)
+                    ? Math.max(0, comboPrice - allocatedSum)
+                    : Math.round(comboPrice * weight);
+                allocatedSum += lineRev;
+                const unitAllocated = Math.round(lineRev / qty);
+                c.price = unitAllocated;
+                c.comboGroupId = comboGroupId;
+                c.comboTitle = title;
+                c.comboSummary = comboSummary;
+            });
+
+            // Điều chỉnh sai số làm tròn (nếu có) vào dòng cuối cùng có qty = 1 hoặc hiển thị đúng tổng
+            const checkSum = salesCart.reduce((s, c) => s + (Math.max(1, Number(c.qty) || 1) * (Number(c.price) || 0)), 0);
+            const diff = comboPrice - checkSum;
+            if (diff !== 0) {
+                const singleIdx = salesCart.findIndex(c => Math.max(1, Number(c.qty) || 1) === 1);
+                if (singleIdx !== -1) salesCart[singleIdx].price = Math.max(0, salesCart[singleIdx].price + diff);
+            }
+
+            renderSalesCart();
+            showToast(`Đã gom ${salesCart.length} dòng thành "${title}" — Tổng ${formatVND(comboPrice)} (đã phân bổ doanh thu theo tỷ trọng giá vốn)!`);
+        }
+
+        function ungroupSalesCombo() {
+            salesCart.forEach(c => {
+                c.comboGroupId = '';
+                c.comboTitle = '';
+                c.comboSummary = '';
+            });
+            document.getElementById('sales-combo-form')?.classList.add('hidden');
+            renderSalesCart();
+            showToast('Đã bỏ gộp Combo, các sản phẩm trở về dạng tách lẻ.');
         }
 
         function recalcSalesCartTotals(autoFillPaid = false) {
@@ -14203,27 +14403,39 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
 
             const groupedPrintMap = new Map();
             (o.items || []).forEach(oi => {
+                const oiWarr = (oi.warrantyMonths !== undefined && oi.warrantyMonths !== null && oi.warrantyMonths !== '') ? Number(oi.warrantyMonths) : 0;
+                const invRef = appState.items.find(x => x.id === oi.itemId);
+                const resolvedSpecs = (oi.specsText || (invRef ? getItemFullSpecs(invRef) : '') || '').trim();
+                const oiSn = String(oi.serial || invRef?.serial || '').trim();
+
                 if (oi.comboGroupId) {
                     const cKey = `COMBO__${oi.comboGroupId}`;
                     if (!groupedPrintMap.has(cKey)) {
                         groupedPrintMap.set(cKey, {
                             isCombo: true,
                             name: oi.comboTitle || 'Bộ PC Lắp Ráp Trọn Gói LCL',
-                            subDesc: oi.comboSummary || '',
+                            subDesc: '',
                             qty: 1,
                             price: 0,
-                            warrantyMonths: oi.warrantyMonths || 12,
-                            note: 'Trọn bộ PC lắp ráp hoàn chỉnh'
+                            warrantyMonths: 0,
+                            note: 'Trọn bộ',
+                            partsMap: new Map()
                         });
                     }
                     const entry = groupedPrintMap.get(cKey);
                     entry.price += Number(oi.price) || 0;
-                    entry.warrantyMonths = Math.max(entry.warrantyMonths, Number(oi.warrantyMonths) || 12);
+                    const partKey = `${(oi.name || '').trim()}__${oiWarr}`;
+                    if (!entry.partsMap.has(partKey)) {
+                        entry.partsMap.set(partKey, {
+                            name: oi.name || 'Linh kiện',
+                            qty: 0,
+                            warrantyMonths: oiWarr
+                        });
+                    }
+                    entry.partsMap.get(partKey).qty += 1;
                     return;
                 }
-                const oiWarr = (oi.warrantyMonths !== undefined && oi.warrantyMonths !== null && oi.warrantyMonths !== '') ? Number(oi.warrantyMonths) : 12;
-                const invRef = appState.items.find(x => x.id === oi.itemId);
-                const resolvedSpecs = (oi.specsText || (invRef ? getItemFullSpecs(invRef) : '') || '').trim();
+
                 const pKey = `${(oi.name || '').trim()}__${resolvedSpecs}__${Number(oi.price) || 0}__${oiWarr}__${(oi.note || '').trim()}`;
                 if (!groupedPrintMap.has(pKey)) {
                     groupedPrintMap.set(pKey, {
@@ -14239,27 +14451,44 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
                 }
                 const gEntry = groupedPrintMap.get(pKey);
                 gEntry.qty += 1;
-                const oiSn = String(oi.serial || invRef?.serial || '').trim();
                 if (oiSn && !isNoSerial(oiSn) && !gEntry.serials.includes(oiSn)) gEntry.serials.push(oiSn);
             });
 
             const groupedLines = Array.from(groupedPrintMap.values());
-            const rowsHtml = groupedLines.map((line, idx) => `
-                <tr>
-                    <td class="border border-slate-400 py-2 px-1.5 text-center">${String(idx + 1).padStart(2, '0')}</td>
-                    <td class="border border-slate-400 py-2 px-2.5">
-                        <div class="font-bold leading-snug">${line.name}</div>
-                        ${line.subDesc ? (line.isCombo
-                            ? `<div class="text-[10px] text-slate-700 mt-1 space-y-0.5 leading-snug">${String(line.subDesc).split(' / ').map(s => s.trim()).filter(Boolean).map(s => `<div>• ${s}</div>`).join('')}</div>`
-                            : `<div class="text-[10px] text-slate-600 mt-0.5 leading-snug">${line.subDesc}</div>`) : ''}
-                    </td>
-                    <td class="border border-slate-400 py-2 px-1.5 text-center whitespace-nowrap font-bold">${String(line.qty).padStart(2, '0')}</td>
-                    <td class="border border-slate-400 py-2 px-2 text-right whitespace-nowrap">${formatDots(line.price)} đ</td>
-                    <td class="border border-slate-400 py-2 px-2 text-right font-bold whitespace-nowrap">${formatDots(line.qty * line.price)} đ</td>
-                    <td class="border border-slate-400 py-2 px-1.5 text-center whitespace-nowrap">${Number(line.warrantyMonths) > 0 ? line.warrantyMonths + ' Tháng' : 'Không BH'}</td>
-                    <td class="border border-slate-400 py-2 px-2 text-[11px]">${line.note}</td>
-                </tr>
-            `).join('');
+            const rowsHtml = groupedLines.map((line, idx) => {
+                if (line.isCombo) {
+                    const parts = Array.from(line.partsMap.values());
+                    const rowSpan = 1 + parts.length;
+                    const headerRow = `
+                        <tr class="bg-slate-50 font-bold">
+                            <td rowspan="${rowSpan}" class="border border-slate-400 py-2 px-1.5 text-center align-middle bg-white">${idx + 1}</td>
+                            <td class="border border-slate-400 py-2 px-2.5 text-slate-900">${line.name}</td>
+                            <td class="border border-slate-400 py-2 px-1.5 text-center whitespace-nowrap">${line.qty}</td>
+                            <td rowspan="${rowSpan}" class="border border-slate-400 py-2 px-2 text-right align-middle whitespace-nowrap bg-white">${formatDots(line.price)}</td>
+                            <td rowspan="${rowSpan}" class="border border-slate-400 py-2 px-2 text-right align-middle whitespace-nowrap bg-white">${formatDots(line.qty * line.price)}</td>
+                            <td class="border border-slate-400 py-2 px-1.5 text-center whitespace-nowrap"></td>
+                        </tr>`;
+                    const partRows = parts.map(pt => `
+                        <tr>
+                            <td class="border border-slate-400 py-1 px-2.5 pl-6 text-slate-800">• ${pt.name}</td>
+                            <td class="border border-slate-400 py-1 px-1.5 text-center whitespace-nowrap">${pt.qty}</td>
+                            <td class="border border-slate-400 py-1 px-1.5 text-center whitespace-nowrap font-semibold text-slate-800">${Number(pt.warrantyMonths) > 0 ? pt.warrantyMonths + ' tháng' : ''}</td>
+                        </tr>`).join('');
+                    return headerRow + partRows;
+                }
+                return `
+                    <tr>
+                        <td class="border border-slate-400 py-2 px-1.5 text-center">${idx + 1}</td>
+                        <td class="border border-slate-400 py-2 px-2.5">
+                            <div class="font-bold leading-snug">${line.name}</div>
+                            ${line.subDesc ? `<div class="text-[10px] text-slate-600 mt-0.5 leading-snug">${line.subDesc}</div>` : ''}
+                        </td>
+                        <td class="border border-slate-400 py-2 px-1.5 text-center whitespace-nowrap font-bold">${line.qty}</td>
+                        <td class="border border-slate-400 py-2 px-2 text-right whitespace-nowrap">${formatDots(line.price)}</td>
+                        <td class="border border-slate-400 py-2 px-2 text-right font-bold whitespace-nowrap">${formatDots(line.qty * line.price)}</td>
+                        <td class="border border-slate-400 py-2 px-1.5 text-center whitespace-nowrap font-semibold text-slate-800">${Number(line.warrantyMonths) > 0 ? line.warrantyMonths + ' tháng' : ''}</td>
+                    </tr>`;
+            }).join('');
 
             const subtotalVal = groupedLines.reduce((s, l) => s + (Number(l.qty) || 1) * (Number(l.price) || 0), 0);
             const discountVal = Math.max(0, Number(o.discount) || 0);
@@ -14287,40 +14516,39 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
 
                     <table class="w-full border-collapse border border-slate-400 text-xs">
                         <thead>
-                            <tr class="bg-red-700 text-white">
-                                <th class="border border-slate-400 py-2 px-1.5 w-9 text-center">STT</th>
-                                <th class="border border-slate-400 py-2 px-2.5">Tên sản phẩm / Cấu hình</th>
+                            <tr class="bg-slate-100 text-slate-900 font-extrabold uppercase text-[11px]">
+                                <th class="border border-slate-400 py-2 px-1.5 w-10 text-center">STT</th>
+                                <th class="border border-slate-400 py-2 px-2.5 text-center">TÊN SẢN PHẨM, HÀNG HOÁ</th>
                                 <th class="border border-slate-400 py-2 px-1.5 w-10 text-center">SL</th>
-                                <th class="border border-slate-400 py-2 px-2 w-28 text-right whitespace-nowrap">Đơn giá</th>
-                                <th class="border border-slate-400 py-2 px-2 w-32 text-right whitespace-nowrap">Thành tiền</th>
-                                <th class="border border-slate-400 py-2 px-1.5 w-20 text-center whitespace-nowrap">Bảo hành</th>
-                                <th class="border border-slate-400 py-2 px-2 w-28">Ghi chú</th>
+                                <th class="border border-slate-400 py-2 px-2 w-28 text-center whitespace-nowrap">ĐƠN GIÁ<br>(VND)</th>
+                                <th class="border border-slate-400 py-2 px-2 w-28 text-center whitespace-nowrap">THÀNH TIỀN<br>(VND)</th>
+                                <th class="border border-slate-400 py-2 px-1.5 w-24 text-center whitespace-nowrap">BẢO HÀNH</th>
                             </tr>
                         </thead>
                         <tbody>
                             ${rowsHtml}
-                            <tr>
+                            ${discountVal > 0 ? `<tr>
                                 <td colspan="4" class="border border-slate-400 py-1.5 px-2 text-right font-semibold">Chiết khấu / Giảm giá:</td>
-                                <td class="border border-slate-400 py-1.5 px-2 text-right whitespace-nowrap">${formatDots(o.discount || 0)} đ</td>
-                                <td colspan="2" class="border border-slate-400 py-1.5 px-2"></td>
+                                <td class="border border-slate-400 py-1.5 px-2 text-right whitespace-nowrap">${formatDots(discountVal)}</td>
+                                <td class="border border-slate-400 py-1.5 px-2"></td>
+                            </tr>` : ''}
+                            <tr class="font-extrabold text-sm">
+                                <td colspan="4" class="border border-slate-400 py-2 px-2 text-center">Tổng:</td>
+                                <td class="border border-slate-400 py-2 px-2 text-right whitespace-nowrap">${formatDots(o.total)}</td>
+                                <td class="border border-slate-400 py-2 px-2"></td>
+                            </tr>
+                            ${debt > 0 ? `<tr>
+                                <td colspan="4" class="border border-slate-400 py-1.5 px-2 text-right font-semibold">Khách đã thanh toán:</td>
+                                <td class="border border-slate-400 py-1.5 px-2 text-right font-bold text-emerald-700 whitespace-nowrap">${formatDots(o.paidAmount)}</td>
+                                <td class="border border-slate-400 py-1.5 px-2"></td>
                             </tr>
                             <tr>
-                                <td colspan="4" class="border border-slate-400 py-1.5 px-2 text-right font-extrabold text-sm">Tổng tiền thanh toán:</td>
-                                <td class="border border-slate-400 py-1.5 px-2 text-right font-extrabold text-sm text-red-700 whitespace-nowrap">${formatDots(o.total)} đ</td>
-                                <td colspan="2" class="border border-slate-400 py-1.5 px-2"></td>
-                            </tr>
+                                <td colspan="4" class="border border-slate-400 py-1.5 px-2 text-right font-semibold">Còn nợ lại:</td>
+                                <td class="border border-slate-400 py-1.5 px-2 text-right font-bold text-rose-600 whitespace-nowrap">${formatDots(debt)}</td>
+                                <td class="border border-slate-400 py-1.5 px-2"></td>
+                            </tr>` : ''}
                             <tr>
-                                <td colspan="5" class="border border-slate-400 py-1.5 px-2 text-right font-semibold">Khách đã thanh toán:</td>
-                                <td class="border border-slate-400 py-1.5 px-2 text-right font-bold text-emerald-700 whitespace-nowrap">${formatDots(o.paidAmount)} đ</td>
-                                <td colspan="2" class="border border-slate-400 py-1.5 px-2"></td>
-                            </tr>
-                            <tr>
-                                <td colspan="5" class="border border-slate-400 py-1.5 px-2 text-right font-semibold">Còn nợ lại:</td>
-                                <td class="border border-slate-400 py-1.5 px-2 text-right font-bold text-rose-600 whitespace-nowrap">${formatDots(debt)} đ</td>
-                                <td colspan="2" class="border border-slate-400 py-1.5 px-2"></td>
-                            </tr>
-                            <tr>
-                                <td colspan="8" class="border border-slate-400 py-2 px-2 italic"><strong>Bằng chữ:</strong> ${numberToVietnameseWords(o.total)}</td>
+                                <td colspan="6" class="border border-slate-400 py-2 px-2.5 italic text-center">Tổng số tiền (viết bằng chữ): <strong>${numberToVietnameseWords(o.total)}</strong></td>
                             </tr>
                         </tbody>
                     </table>
