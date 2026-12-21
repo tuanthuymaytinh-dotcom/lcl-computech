@@ -13653,9 +13653,9 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
 2. warrantyMonths: Đọc ĐÚNG cột Bảo hành (BH) trên phiếu. Nếu cột Bảo hành ghi 0, để trống, gạch ngang "-", hoặc "Kbh" thì BẮT BUỘC trả về 0 (tuyệt đối KHÔNG tự suy đoán hay tự điền 12/36 tháng). Chỉ trả về số tháng (ví dụ 12, 24, 36) khi trên phiếu ghi rõ số tháng bảo hành hoặc ngày hết hạn bảo hành.`;
 
                 // Ưu tiên trực tiếp các model Flash ổn định, tốc độ cao (tránh chọn nhầm gemini-3.8-flash bị chậm/timeout 45s)
-                let candidateModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
+                let candidateModels = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash'];
                 try {
-                    const cachedRaw = localStorage.getItem('lcl_gemini_models_cache_v74');
+                    const cachedRaw = localStorage.getItem('lcl_gemini_models_cache_v75');
                     if (cachedRaw) {
                         const cachedObj = JSON.parse(cachedRaw);
                         if (cachedObj && cachedObj.key === apiKey && Array.isArray(cachedObj.models) && cachedObj.models.length > 0 && (Date.now() - (cachedObj.ts || 0) < 86400000)) {
@@ -13674,7 +13674,7 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
                             temperature: 0.05,
                             maxOutputTokens: 4096
                         };
-                        if (modelName.includes('2.5')) {
+                        if (modelName.includes('2.5') || modelName.includes('3.5') || modelName.includes('3.8')) {
                             genCfg.thinkingConfig = { thinkingBudget: 0 };
                         }
                         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`, {
