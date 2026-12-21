@@ -13909,7 +13909,7 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
                     <td class="p-1.5">
                         <input type="text" list="ai-existing-item-names" value="${(r.name || '').replace(/"/g, '&quot;')}" title="${(r.name || '').replace(/"/g, '&quot;')}" oninput="updateAiParsedRow(${idx}, 'name', this.value)" placeholder="Nhập hoặc chọn tên SP có sẵn..." class="w-full min-w-[300px] px-2.5 py-1.5 rounded-lg border border-slate-300 focus:border-indigo-500 focus:outline-none font-bold text-slate-900">
                         ${hintHtml}
-                    </td>`;
+                    </td>
                     <td class="p-1.5">
                         <input type="number" min="1" value="${r.qty || 1}" onchange="updateAiParsedRow(${idx}, 'qty', this.value)" class="w-14 px-1 py-1.5 rounded-lg border border-slate-200 text-center font-extrabold text-slate-900">
                     </td>
