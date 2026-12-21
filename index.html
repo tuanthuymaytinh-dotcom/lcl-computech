@@ -13836,7 +13836,10 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
                 if (!existingStockMap.has(nm)) {
                     existingStockMap.set(nm, { name: nm, category: it.category || '', count: 0 });
                 }
-                if (it.status === 'IN_STOCK') existingStockMap.get(nm).count += 1;
+                const st = String(it.status || '').toUpperCase();
+                if (st === 'IN_STOCK' || st === 'AVAILABLE' || st === 'SẴN HÀNG' || (!st && Number(it.qty || 1) > 0)) {
+                    existingStockMap.get(nm).count += Math.max(1, Number(it.qty || 1));
+                }
             });
             const uniqueStockList = Array.from(existingStockMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
             dl.innerHTML = uniqueStockList.map(x => `<option value="${x.name.replace(/"/g, '&quot;')}">${x.category ? x.category + ' • ' : ''}Tồn: ${x.count} SP</option>`).join('');
