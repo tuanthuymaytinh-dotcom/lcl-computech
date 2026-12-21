@@ -13822,17 +13822,83 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
                     : '<i class="fa-solid fa-barcode mr-1"></i>Hiện cột Serial';
             }
 
+            // Datalist gợi ý tên sản phẩm có sẵn trong kho (kèm danh sách chuẩn hóa để tự khớp gần đúng)
             let dl = document.getElementById('ai-existing-item-names');
             if (!dl) {
                 dl = document.createElement('datalist');
                 dl.id = 'ai-existing-item-names';
-                tbody.parentElement?.appendChild(dl);
+                document.body.appendChild(dl);
             }
-            const uniqueItemNames = Array.from(new Set(appState.items.map(it => (it.name || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'vi'));
-            dl.innerHTML = uniqueItemNames.map(n => `<option value="${n.replace(/"/g, '&quot;')}">`).join('');
+            const existingStockMap = new Map();
+            (appState.items || []).forEach(it => {
+                const nm = (it.name || '').trim();
+                if (!nm) return;
+                if (!existingStockMap.has(nm)) {
+                    existingStockMap.set(nm, { name: nm, category: it.category || '', count: 0 });
+                }
+                if (it.status === 'IN_STOCK') existingStockMap.get(nm).count += 1;
+            });
+            const uniqueStockList = Array.from(existingStockMap.values()).sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+            dl.innerHTML = uniqueStockList.map(x => `<option value="${x.name.replace(/"/g, '&quot;')}">${x.category ? x.category + ' • ' : ''}Tồn: ${x.count} SP</option>`).join('');
+
+            const normTokens = (s) => String(s || '')
+                .toLowerCase()
+                .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .replace(/đ/g, 'd')
+                .replace(/ddram4/g, 'ddr4')
+                .replace(/kingmaxx/g, 'kingmax')
+                .replace(/fulllhen|fullhen/g, 'fuhlen')
+                .replace(/[^a-z0-9]+/g, ' ')
+                .trim()
+                .split(/\s+/)
+                .filter(t => t.length >= 2);
+
+            const findClosestExistingItem = (rawName) => {
+                const clean = String(rawName || '').trim();
+                if (!clean) return null;
+                const exact = existingStockMap.get(clean);
+                if (exact) return { exact: true, match: exact };
+                const tA = new Set(normTokens(clean));
+                if (tA.size === 0) return null;
+                let best = null;
+                let bestScore = 0;
+                uniqueStockList.forEach(cand => {
+                    const tB = new Set(normTokens(cand.name));
+                    if (tB.size === 0) return;
+                    let inter = 0;
+                    tA.forEach(t => { if (tB.has(t)) inter++; });
+                    const score = (2 * inter) / (tA.size + tB.size);
+                    if (score > bestScore) {
+                        bestScore = score;
+                        best = cand;
+                    }
+                });
+                if (best && bestScore >= 0.55) return { exact: false, match: best, score: bestScore };
+                return null;
+            };
+
+            window.applyAiMatchedStockItem = (idx, encodedName, encodedCat) => {
+                if (!aiParsedItems[idx]) return;
+                aiParsedItems[idx].name = decodeURIComponent(encodedName);
+                const cat = decodeURIComponent(encodedCat || '');
+                if (cat) aiParsedItems[idx].category = cat;
+                renderAiParsedTable();
+                showToast(`Đã khớp đúng tên kho: ${aiParsedItems[idx].name}`);
+            };
 
             const cats = getAllProductCategories();
-            tbody.innerHTML = aiParsedItems.map((r, idx) => `
+            tbody.innerHTML = aiParsedItems.map((r, idx) => {
+                const matchInfo = findClosestExistingItem(r.name);
+                const hintHtml = matchInfo
+                    ? (matchInfo.exact
+                        ? `<div class="mt-1 text-[10px] font-bold text-emerald-700"><i class="fa-solid fa-circle-check mr-1"></i>Đã khớp kho (Tồn: ${matchInfo.match.count} SP)</div>`
+                        : `<div class="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
+                               <button type="button" onclick="applyAiMatchedStockItem(${idx}, '${encodeURIComponent(matchInfo.match.name)}', '${encodeURIComponent(matchInfo.match.category)}')" class="px-2 py-0.5 rounded-md bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-900 font-bold text-left">
+                                   <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Khớp SP kho: ${matchInfo.match.name} (Tồn ${matchInfo.match.count})
+                               </button>
+                           </div>`)
+                    : '';
+                return `
                 <tr class="hover:bg-blue-50/40">
                     <td class="p-1.5 text-center font-bold text-slate-400">${idx + 1}</td>
                     <td class="p-1.5">
@@ -13842,7 +13908,8 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
                     </td>
                     <td class="p-1.5">
                         <input type="text" list="ai-existing-item-names" value="${(r.name || '').replace(/"/g, '&quot;')}" title="${(r.name || '').replace(/"/g, '&quot;')}" oninput="updateAiParsedRow(${idx}, 'name', this.value)" placeholder="Nhập hoặc chọn tên SP có sẵn..." class="w-full min-w-[300px] px-2.5 py-1.5 rounded-lg border border-slate-300 focus:border-indigo-500 focus:outline-none font-bold text-slate-900">
-                    </td>
+                        ${hintHtml}
+                    </td>`;
                     <td class="p-1.5">
                         <input type="number" min="1" value="${r.qty || 1}" onchange="updateAiParsedRow(${idx}, 'qty', this.value)" class="w-14 px-1 py-1.5 rounded-lg border border-slate-200 text-center font-extrabold text-slate-900">
                     </td>
@@ -13862,7 +13929,8 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
                         <button type="button" onclick="removeAiParsedRow(${idx})" title="Xóa dòng này" class="text-rose-600 hover:bg-rose-50 rounded-lg p-1.5"><i class="fa-solid fa-xmark"></i></button>
                     </td>
                 </tr>
-            `).join('');
+                `;
+            }).join('');
             updateAiReceiptSupplierAndTotals();
         }
 
