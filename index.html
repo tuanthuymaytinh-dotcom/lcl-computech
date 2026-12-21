@@ -13626,51 +13626,47 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
 1. importPrice là đơn giá nhập số nguyên VNĐ (bỏ dấu cách, dấu chấm, dấu phẩy).
 2. warrantyMonths: Đọc ĐÚNG cột Bảo hành (BH) trên phiếu. Nếu cột Bảo hành ghi 0, để trống, gạch ngang "-", hoặc "Kbh" thì BẮT BUỘC trả về 0 (tuyệt đối KHÔNG tự suy đoán hay tự điền 12/36 tháng). Chỉ trả về số tháng (ví dụ 12, 24, 36) khi trên phiếu ghi rõ số tháng bảo hành hoặc ngày hết hạn bảo hành.`;
 
-                // Tự động lấy danh sách các model Gemini đang hoạt động trên chính API Key của bạn
-                let candidateModels = ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-pro'];
-                try {
-                    const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
-                    if (listRes.ok) {
-                        const listJson = await listRes.json();
-                        const validNames = (listJson.models || [])
-                            .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
-                            .map(m => (m.name || '').replace(/^models\//, ''))
-                            .filter(n => n.includes('gemini') && !n.includes('embedding') && !n.includes('aqa') && !n.includes('tts') && !n.includes('imagen'));
-                        if (validNames.length > 0) {
-                            const flashModels = validNames.filter(n => n.includes('flash') && !n.includes('lite')).sort().reverse();
-                            const liteModels = validNames.filter(n => n.includes('flash') && n.includes('lite')).sort().reverse();
-                            const proModels = validNames.filter(n => n.includes('pro')).sort().reverse();
-                            candidateModels = [...new Set([...flashModels, ...liteModels, ...proModels, ...validNames])];
-                        }
-                    }
-                } catch (e) {}
-
+                // Ưu tiên thẳng các model Flash nhanh nhất (bỏ qua bước fetch /models chậm), có timeout 25s mỗi model & tắt thinking để trả kết quả trong vài giây
+                const candidateModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-1.5-flash'];
                 let json = null;
                 let lastErrMsg = '';
                 for (const modelName of candidateModels) {
-                    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            contents: [{
-                                parts: [
-                                    { text: prompt },
-                                    { inline_data: { mime_type: 'image/jpeg', data: base64Data } }
-                                ]
-                            }],
-                            generationConfig: {
-                                responseMimeType: 'application/json',
-                                temperature: 0.1,
-                                maxOutputTokens: 4096
-                            }
-                        })
-                    });
-                    const data = await res.json();
-                    if (res.ok) {
-                        json = data;
-                        break;
+                    const ctrl = new AbortController();
+                    const timer = setTimeout(() => ctrl.abort(), 25000);
+                    try {
+                        const genCfg = {
+                            responseMimeType: 'application/json',
+                            temperature: 0.05,
+                            maxOutputTokens: 4096
+                        };
+                        if (modelName.includes('2.5')) {
+                            genCfg.thinkingConfig = { thinkingBudget: 0 };
+                        }
+                        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            signal: ctrl.signal,
+                            body: JSON.stringify({
+                                contents: [{
+                                    parts: [
+                                        { text: prompt },
+                                        { inline_data: { mime_type: 'image/jpeg', data: base64Data } }
+                                    ]
+                                }],
+                                generationConfig: genCfg
+                            })
+                        });
+                        const data = await res.json();
+                        if (res.ok) {
+                            json = data;
+                            break;
+                        }
+                        lastErrMsg = data.error?.message || `Lỗi kết nối model ${modelName}`;
+                    } catch (err) {
+                        lastErrMsg = err.name === 'AbortError' ? `Quá thời gian chờ (25s) với ${modelName}` : (err.message || String(err));
+                    } finally {
+                        clearTimeout(timer);
                     }
-                    lastErrMsg = data.error?.message || `Lỗi kết nối model ${modelName}`;
                 }
                 if (!json) throw new Error(lastErrMsg || 'Không thể kết nối Gemini API');
                 const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
@@ -13680,11 +13676,18 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
                 if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
                     cleaned = cleaned.slice(firstBrace, lastBrace + 1);
                 }
-                // Chuẩn hóa lỗi JSON phổ biến (dấu phẩy thừa hoặc khóa thiếu dấu ngoặc kép)
-                cleaned = cleaned
-                    .replace(/,\s*([}\]])/g, '$1')
-                    .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":');
-                const parsed = JSON.parse(cleaned);
+                // Chuẩn hóa lỗi JSON phổ biến (dấu phẩy thừa, xuống dòng thừa, khóa thiếu dấu ngoặc kép)
+                cleaned = cleaned.replace(/,\s*([}\]])/g, '$1');
+                let parsed;
+                try {
+                    parsed = JSON.parse(cleaned);
+                } catch (e1) {
+                    const repaired = cleaned
+                        .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+                        .replace(/\}\s*\{/g, '},{')
+                        .replace(/,\s*([}\]])/g, '$1');
+                    parsed = JSON.parse(repaired);
+                }
 
                 const invCode = (parsed.invoiceCode || '').trim();
                 const isAppendMode = Boolean(window._aiScanAppendMode);
