@@ -13652,31 +13652,20 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
 1. importPrice là đơn giá nhập số nguyên VNĐ (bỏ dấu cách, dấu chấm, dấu phẩy).
 2. warrantyMonths: Đọc ĐÚNG cột Bảo hành (BH) trên phiếu. Nếu cột Bảo hành ghi 0, để trống, gạch ngang "-", hoặc "Kbh" thì BẮT BUỘC trả về 0 (tuyệt đối KHÔNG tự suy đoán hay tự điền 12/36 tháng). Chỉ trả về số tháng (ví dụ 12, 24, 36) khi trên phiếu ghi rõ số tháng bảo hành hoặc ngày hết hạn bảo hành.`;
 
-                // Ưu tiên trực tiếp các model Flash ổn định, tốc độ cao (tránh chọn nhầm gemini-3.8-flash bị chậm/timeout 45s)
-                let candidateModels = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-3.8-flash'];
-                try {
-                    const cachedRaw = localStorage.getItem('lcl_gemini_models_cache_v75');
-                    if (cachedRaw) {
-                        const cachedObj = JSON.parse(cachedRaw);
-                        if (cachedObj && cachedObj.key === apiKey && Array.isArray(cachedObj.models) && cachedObj.models.length > 0 && (Date.now() - (cachedObj.ts || 0) < 86400000)) {
-                            candidateModels = cachedObj.models;
-                        }
-                    }
-                } catch (e) {}
+                // Tự động thử lần lượt các model Flash mới nhất, ghi lại LỖI THẬT của TẤT CẢ các model (không giấu lỗi khi rơi xuống model cuối)
+                const candidateModels = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.0-flash'];
                 let json = null;
-                let lastErrMsg = '';
+                const modelErrors = [];
                 for (const modelName of candidateModels) {
+                    setAiScanStatus(`AI đang đọc hóa đơn bằng ${modelName}...`, 'info');
                     const ctrl = new AbortController();
-                    const timer = setTimeout(() => ctrl.abort(), 45000);
+                    const timer = setTimeout(() => ctrl.abort(), 30000);
                     try {
                         const genCfg = {
                             responseMimeType: 'application/json',
                             temperature: 0.05,
                             maxOutputTokens: 4096
                         };
-                        if (modelName.includes('2.5') || modelName.includes('3.5') || modelName.includes('3.8')) {
-                            genCfg.thinkingConfig = { thinkingBudget: 0 };
-                        }
                         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`, {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
@@ -13696,14 +13685,15 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
                             json = data;
                             break;
                         }
-                        lastErrMsg = data.error?.message || `Lỗi kết nối model ${modelName}`;
+                        modelErrors.push(`[${modelName}: HTTP ${res.status}] ${data.error?.message || 'Lỗi không rõ'}`);
                     } catch (err) {
-                        lastErrMsg = err.name === 'AbortError' ? `Quá thời gian chờ (45s) với ${modelName}` : (err.message || String(err));
+                        const reason = err.name === 'AbortError' ? 'Quá thời gian chờ (30s)' : (err.message || String(err));
+                        modelErrors.push(`[${modelName}] ${reason}`);
                     } finally {
                         clearTimeout(timer);
                     }
                 }
-                if (!json) throw new Error(lastErrMsg || 'Không thể kết nối Gemini API');
+                if (!json) throw new Error(modelErrors.join(' | ') || 'Không thể kết nối Gemini API');
                 const rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
                 let cleaned = rawText.replace(/```json|```/gi, '').trim();
                 const firstBrace = cleaned.indexOf('{');
