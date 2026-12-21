@@ -7380,10 +7380,18 @@
                     const prevItem = appState.items[idx];
                     const finalImportPrice = isMaskedMode() ? (Number(prevItem.importPrice) || 0) : importPrice;
                     const prevPaidAmt = getItemImportPaidAmount(prevItem);
+                    const prevImportPrice = Math.max(0, Number(prevItem.importPrice) || 0);
                     let newPaidAmt = 0;
-                    if (paidStatusMode === 'PAID') newPaidAmt = finalImportPrice;
-                    else if (paidStatusMode === 'UNPAID') newPaidAmt = 0;
-                    else newPaidAmt = Math.min(finalImportPrice, Math.max(0, parseMoney(document.getElementById('item-import-paid-amount')?.value)));
+                    if (paidStatusMode === 'PAID') {
+                        // Khi chỉ sửa tăng giá nhập của phiếu đã trả đủ trước đó, giữ nguyên số tiền thực tế đã trả để phần chênh tự ghi nhận vào Còn nợ
+                        newPaidAmt = (finalImportPrice > prevImportPrice && prevPaidAmt > 0)
+                            ? prevPaidAmt
+                            : finalImportPrice;
+                    } else if (paidStatusMode === 'UNPAID') {
+                        newPaidAmt = 0;
+                    } else {
+                        newPaidAmt = Math.min(finalImportPrice, Math.max(0, parseMoney(document.getElementById('item-import-paid-amount')?.value)));
+                    }
 
                     const importPaid = (finalImportPrice - newPaidAmt) <= 0;
                     appState.items[idx] = {
@@ -13626,8 +13634,42 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
 1. importPrice là đơn giá nhập số nguyên VNĐ (bỏ dấu cách, dấu chấm, dấu phẩy).
 2. warrantyMonths: Đọc ĐÚNG cột Bảo hành (BH) trên phiếu. Nếu cột Bảo hành ghi 0, để trống, gạch ngang "-", hoặc "Kbh" thì BẮT BUỘC trả về 0 (tuyệt đối KHÔNG tự suy đoán hay tự điền 12/36 tháng). Chỉ trả về số tháng (ví dụ 12, 24, 36) khi trên phiếu ghi rõ số tháng bảo hành hoặc ngày hết hạn bảo hành.`;
 
-                // Ưu tiên thẳng các model Flash nhanh nhất (bỏ qua bước fetch /models chậm), có timeout 25s mỗi model & tắt thinking để trả kết quả trong vài giây
-                const candidateModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite', 'gemini-1.5-flash'];
+                // Tự động lấy danh sách model hoạt động từ API Key (có cache localStorage để quét nhanh vài giây, không gọi nhầm model ngừng hỗ trợ)
+                let candidateModels = [];
+                try {
+                    const cachedRaw = localStorage.getItem('lcl_gemini_models_cache_v72');
+                    if (cachedRaw) {
+                        const cachedObj = JSON.parse(cachedRaw);
+                        if (cachedObj && cachedObj.key === apiKey && Array.isArray(cachedObj.models) && cachedObj.models.length > 0 && (Date.now() - (cachedObj.ts || 0) < 86400000)) {
+                            candidateModels = cachedObj.models;
+                        }
+                    }
+                } catch (e) {}
+
+                if (candidateModels.length === 0) {
+                    try {
+                        const listRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+                        if (listRes.ok) {
+                            const listJson = await listRes.json();
+                            const validNames = (listJson.models || [])
+                                .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+                                .map(m => (m.name || '').replace(/^models\//, ''))
+                                .filter(n => n.includes('gemini') && !n.includes('1.5') && !n.includes('embedding') && !n.includes('aqa') && !n.includes('tts') && !n.includes('imagen'));
+                            if (validNames.length > 0) {
+                                const flashModels = validNames.filter(n => n.includes('flash') && !n.includes('lite')).sort().reverse();
+                                const liteModels = validNames.filter(n => n.includes('flash') && n.includes('lite')).sort().reverse();
+                                const proModels = validNames.filter(n => n.includes('pro')).sort().reverse();
+                                candidateModels = [...new Set([...flashModels, ...liteModels, ...proModels, ...validNames])].slice(0, 4);
+                                try {
+                                    localStorage.setItem('lcl_gemini_models_cache_v72', JSON.stringify({ key: apiKey, models: candidateModels, ts: Date.now() }));
+                                } catch (e) {}
+                            }
+                        }
+                    } catch (e) {}
+                }
+                if (candidateModels.length === 0) {
+                    candidateModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-2.5-flash-lite'];
+                }
                 let json = null;
                 let lastErrMsg = '';
                 for (const modelName of candidateModels) {
