@@ -2769,7 +2769,7 @@
 
                     <div class="flex justify-end gap-2">
                         <button type="button" onclick="closeModal('modal-ai-scan-receipt')" class="px-4 py-2 rounded-xl bg-white border border-slate-300 font-bold">Đóng</button>
-                        <button type="button" onclick="commitAiParsedItemsToInventory()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold">
+                        <button id="btn-commit-ai-inventory" type="button" onclick="commitAiParsedItemsToInventory()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold transition">
                             <i class="fa-solid fa-check mr-1"></i> Nhập Toàn Bộ Vào Kho LCL
                         </button>
                     </div>
@@ -10759,6 +10759,7 @@
                         batchCode: bCode,
                         importDate: it.supplierInvoiceDate || it.importDate || '',
                         importPrice: cost,
+                        lineTotal: (it.lineTotal !== undefined && it.lineTotal !== null && it.lineTotal !== '') ? Math.max(0, Number(String(it.lineTotal).replace(/[^\d]/g, '')) || 0) : null,
                         items: [],
                         serials: []
                     });
@@ -12911,6 +12912,44 @@ ${sheets.join('\n')}
             if (afterEl) {
                 afterEl.textContent = `Tổng nợ NCC sau khi nhập phiếu: ${formatSensitiveVND(existingPayable + remainThisOrder)}`;
             }
+
+            // Lớp khóa an toàn v81: đối chiếu chéo tổng tiền tính toán với tổng tiền in trên phiếu (printedTotal) và từng dòng (lineTotal)
+            const printedTotal = Math.max(0, Number(window.aiReceiptPrintedTotal) || 0);
+            const hasRowMismatch = aiParsedItems.some(r => r.lineTotal !== null && r.lineTotal !== undefined && (Math.max(1, Number(r.qty) || 1) * (Number(r.importPrice) || 0)) !== Number(r.lineTotal));
+            const totalMismatch = printedTotal > 0 && totalOrder !== printedTotal;
+            let bannerEl = document.getElementById('ai-verify-total-banner');
+            if (!bannerEl && gtEl && gtEl.parentElement && gtEl.parentElement.parentElement) {
+                bannerEl = document.createElement('div');
+                bannerEl.id = 'ai-verify-total-banner';
+                bannerEl.className = 'mt-2 rounded-xl px-3 py-2 text-xs font-bold border hidden';
+                gtEl.parentElement.parentElement.parentElement.appendChild(bannerEl);
+            }
+            if (bannerEl) {
+                if (printedTotal > 0 && totalOrder === printedTotal && !hasRowMismatch) {
+                    bannerEl.className = 'mt-2 rounded-xl px-3 py-2 text-xs font-bold border bg-emerald-50 border-emerald-300 text-emerald-800';
+                    bannerEl.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i>Đã đối chiếu khớp 100% tổng tiền trên phiếu (${formatSensitiveVND(printedTotal)})`;
+                } else if (totalMismatch || hasRowMismatch) {
+                    const diff = totalOrder - printedTotal;
+                    const diffText = printedTotal > 0 ? `Lệch ${diff > 0 ? '+' : ''}${formatSensitiveVND(diff)}` : 'Phát hiện dòng lệch Thành tiền';
+                    bannerEl.className = 'mt-2 rounded-xl px-3 py-2 text-xs font-bold border bg-rose-50 border-rose-400 text-rose-800';
+                    bannerEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1"></i>CẢNH BÁO LỆCH TIỀN: AI tính <strong>${formatSensitiveVND(totalOrder)}</strong>${printedTotal > 0 ? ` ≠ Tổng trên phiếu <strong>${formatSensitiveVND(printedTotal)}</strong>` : ''} (${diffText}). Đã tạm khóa nút Nhập Kho — hãy kiểm tra các dòng tô đỏ!`;
+                } else {
+                    bannerEl.className = 'hidden';
+                    bannerEl.innerHTML = '';
+                }
+            }
+            const commitBtn = document.getElementById('btn-commit-ai-inventory');
+            if (commitBtn) {
+                if (totalMismatch || hasRowMismatch) {
+                    commitBtn.disabled = true;
+                    commitBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                    commitBtn.title = 'Đang lệch tiền so với phiếu gốc — vui lòng kiểm tra sửa lại trước khi nhập kho!';
+                } else {
+                    commitBtn.disabled = false;
+                    commitBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    commitBtn.title = '';
+                }
+            }
         }
 
         function openAiScanReceiptModal() {
@@ -13637,6 +13676,7 @@ Hãy bóc tách chuẩn xác từng dòng hàng trong bảng và trả về DUY 
   "supplier": "Tên công ty nhà cung cấp phát hành phiếu ở góc trên (VD: CÔNG TY TNHH ĐẦU TƯ QUỐC TẾ NAM PHONG)",
   "invoiceCode": "Số chứng từ / số phiếu trên hóa đơn (VD: X031215)",
   "invoiceDate": "Ngày lập hóa đơn/phiếu trên ảnh định dạng YYYY-MM-DD (VD: 2026-12-13, nếu không thấy ghi rõ thì để chuỗi rỗng \"\")",
+  "printedTotal": 37650000,
   "items": [
     {
       "category": "Chọn 1 trong: Laptop, PC / Workstation, Màn hình, Mainboard, CPU, RAM, Ổ cứng SSD / HDD, Card đồ họa (VGA), Nguồn (PSU), Vỏ Case, Tản nhiệt, Phím / Chuột / Tai nghe, Sạc / Cáp / Phụ kiện, Thiết bị mạng / Văn phòng, Macbook",
@@ -13644,13 +13684,18 @@ Hãy bóc tách chuẩn xác từng dòng hàng trong bảng và trả về DUY 
       "qty": 1,
       "serial": "Chỉ điền số Serial / Service Tag riêng của sản phẩm nếu trên phiếu có ghi rõ. Nếu trên phiếu KHÔNG có số Serial thì BẮT BUỘC để trống \"\" (tuyệt đối KHÔNG lấy số chứng từ/số phiếu điền vào cột serial)",
       "importPrice": 1550000,
+      "lineTotal": 1550000,
       "warrantyMonths": 0
     }
   ]
 }
-QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
-1. importPrice là đơn giá nhập số nguyên VNĐ (bỏ dấu cách, dấu chấm, dấu phẩy).
-2. warrantyMonths: Đọc ĐÚNG cột Bảo hành (BH) trên phiếu. Nếu cột Bảo hành ghi 0, để trống, gạch ngang "-", hoặc "Kbh" thì BẮT BUỘC trả về 0 (tuyệt đối KHÔNG tự suy đoán hay tự điền 12/36 tháng). Chỉ trả về số tháng (ví dụ 12, 24, 36) khi trên phiếu ghi rõ số tháng bảo hành hoặc ngày hết hạn bảo hành.`;
+QUY TẮC BẮT BUỘC ĐỌC ĐÚNG HÀNG NGANG & CHỐNG TRƯỢT GIÁ:
+1. Đọc CHÍNH XÁC từng dòng theo đúng đường kẻ ngang của bảng (tuyệt đối KHÔNG lấy đơn giá của dòng trên đắp xuống dòng dưới).
+2. importPrice là đơn giá nhập số nguyên VNĐ; lineTotal là cột Thành tiền của đúng dòng đó trên phiếu.
+3. Hàng khuyến mãi / tặng kèm: nếu cột Đơn giá hoặc Thành tiền ghi 0, "-", hoặc để trống thì BẮT BUỘC trả về importPrice: 0 và lineTotal: 0.
+4. Tự kiểm tra phép nhân qty * importPrice === lineTotal cho TỪNG DÒNG trước khi xuất JSON.
+5. printedTotal là Tổng tiền hàng / Tổng cộng riêng của phiếu này (KHÔNG cộng Tiền nợ cũ). Nếu không thấy ghi rõ thì để 0.
+6. warrantyMonths: Đọc ĐÚNG cột Bảo hành (BH) trên phiếu. Nếu ghi 0, để trống, gạch ngang "-", hoặc "Kbh" thì BẮT BUỘC trả về 0.`;
 
                 // Tự động thử lần lượt các model Flash mới nhất, ghi lại LỖI THẬT của TẤT CẢ các model (không giấu lỗi khi rơi xuống model cuối)
                 const candidateModels = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.0-flash'];
@@ -13880,6 +13925,7 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
                 return null;
             };
 
+            window._aiStockSuggestList = uniqueStockList;
             window.applyAiMatchedStockItem = (idx, encodedName, encodedCat) => {
                 if (!aiParsedItems[idx]) return;
                 aiParsedItems[idx].name = decodeURIComponent(encodedName);
@@ -13887,6 +13933,36 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
                 if (cat) aiParsedItems[idx].category = cat;
                 renderAiParsedTable();
                 showToast(`Đã khớp đúng tên kho: ${aiParsedItems[idx].name}`);
+            };
+            window.openAiStockSuggestDropdown = (idx, query) => {
+                const dd = document.getElementById(`ai-suggest-dd-${idx}`);
+                if (!dd) return;
+                const qNorm = String(query || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').trim();
+                const words = qNorm ? qNorm.split(/\s+/).filter(Boolean) : [];
+                const list = (window._aiStockSuggestList || []).filter(item => {
+                    if (words.length === 0) return true;
+                    const hay = `${item.name} ${item.category}`.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+                    return words.every(w => hay.includes(w));
+                }).slice(0, 25);
+                if (list.length === 0) {
+                    dd.innerHTML = `<div class="px-3 py-2 text-[11px] text-slate-400 italic">Không có sản phẩm trùng khớp trong kho (sẽ tạo mới).</div>`;
+                } else {
+                    dd.innerHTML = list.map(item => `
+                        <button type="button" onmousedown="event.preventDefault(); applyAiMatchedStockItem(${idx}, '${encodeURIComponent(item.name)}', '${encodeURIComponent(item.category || '')}')"
+                            class="w-full text-left px-3 py-2 hover:bg-indigo-50 flex items-center justify-between gap-2 transition">
+                            <div class="min-w-0">
+                                <div class="text-xs font-bold text-slate-900 truncate">${item.name}</div>
+                                <div class="text-[10px] text-slate-500">${item.category || 'Chưa phân loại'}</div>
+                            </div>
+                            <span class="shrink-0 px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">Tồn: ${item.count}</span>
+                        </button>
+                    `).join('');
+                }
+                dd.classList.remove('hidden');
+            };
+            window.closeAiStockSuggestDropdown = (idx) => {
+                const dd = document.getElementById(`ai-suggest-dd-${idx}`);
+                if (dd) dd.classList.add('hidden');
             };
 
             const cats = getAllProductCategories();
@@ -13909,8 +13985,16 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
                             ${cats.map(c => `<option value="${c}" ${r.category === c ? 'selected' : ''}>${c}</option>`).join('')}
                         </select>
                     </td>
-                    <td class="p-1.5">
-                        <input type="text" list="ai-existing-item-names" value="${(r.name || '').replace(/"/g, '&quot;')}" title="${(r.name || '').replace(/"/g, '&quot;')}" oninput="updateAiParsedRow(${idx}, 'name', this.value)" placeholder="Nhập hoặc chọn tên SP có sẵn..." class="w-full min-w-[300px] px-2.5 py-1.5 rounded-lg border border-slate-300 focus:border-indigo-500 focus:outline-none font-bold text-slate-900">
+                    <td class="p-1.5 relative">
+                        <div class="relative">
+                            <input type="text" autocomplete="off" value="${(r.name || '').replace(/"/g, '&quot;')}" title="${(r.name || '').replace(/"/g, '&quot;')}"
+                                onfocus="openAiStockSuggestDropdown(${idx}, this.value)"
+                                oninput="updateAiParsedRow(${idx}, 'name', this.value); openAiStockSuggestDropdown(${idx}, this.value)"
+                                onblur="setTimeout(() => closeAiStockSuggestDropdown(${idx}), 180)"
+                                placeholder="Gõ từ khóa (VD: màn hình, nguồn, ram...) để lọc SP kho..."
+                                class="w-full min-w-[300px] px-2.5 py-1.5 rounded-lg border border-slate-300 focus:border-indigo-500 focus:outline-none font-bold text-slate-900">
+                            <div id="ai-suggest-dd-${idx}" class="hidden absolute left-0 right-0 top-full mt-1 z-[80] max-h-60 overflow-y-auto bg-white border border-indigo-200 rounded-xl shadow-2xl divide-y divide-slate-100"></div>
+                        </div>
                         ${hintHtml}
                     </td>
                     <td class="p-1.5">
