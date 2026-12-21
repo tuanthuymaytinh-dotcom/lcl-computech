@@ -13612,7 +13612,25 @@ QUY TẮC:
 
             try {
                 setAiScanStatus('AI đang đọc hóa đơn nhà cung cấp (tự nhận diện cả ảnh xoay ngang)...', 'info');
-                const base64Data = aiReceiptRotatedDataUrl.split(',')[1];
+                const base64Data = await new Promise((resolve) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const maxDim = 1280;
+                        let w = img.width, h = img.height;
+                        if (w > maxDim || h > maxDim) {
+                            const scale = maxDim / Math.max(w, h);
+                            w = Math.round(w * scale);
+                            h = Math.round(h * scale);
+                        }
+                        const cv = document.createElement('canvas');
+                        cv.width = w; cv.height = h;
+                        const ctx = cv.getContext('2d');
+                        ctx.drawImage(img, 0, 0, w, h);
+                        resolve(cv.toDataURL('image/jpeg', 0.72).split(',')[1]);
+                    };
+                    img.onerror = () => resolve(aiReceiptRotatedDataUrl.split(',')[1]);
+                    img.src = aiReceiptRotatedDataUrl;
+                });
                 const prompt = `Đây là ảnh hóa đơn / phiếu xuất kho bán hàng của NHÀ CUNG CẤP giao cho cửa hàng máy tính của tôi (ảnh có thể bị xoay ngang 90 độ hoặc chụp nghiêng, hãy tự đọc đúng chiều).
 Hãy bóc tách chuẩn xác từng dòng hàng trong bảng và trả về DUY NHẤT chuỗi JSON hợp lệ (không markdown, không giải thích) theo cấu trúc:
 {
@@ -13637,7 +13655,7 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
                 // Tự động lấy danh sách model hoạt động từ API Key (có cache localStorage để quét nhanh vài giây, không gọi nhầm model ngừng hỗ trợ)
                 let candidateModels = [];
                 try {
-                    const cachedRaw = localStorage.getItem('lcl_gemini_models_cache_v72');
+                    const cachedRaw = localStorage.getItem('lcl_gemini_models_cache_v73');
                     if (cachedRaw) {
                         const cachedObj = JSON.parse(cachedRaw);
                         if (cachedObj && cachedObj.key === apiKey && Array.isArray(cachedObj.models) && cachedObj.models.length > 0 && (Date.now() - (cachedObj.ts || 0) < 86400000)) {
@@ -13654,14 +13672,14 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
                             const validNames = (listJson.models || [])
                                 .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
                                 .map(m => (m.name || '').replace(/^models\//, ''))
-                                .filter(n => n.includes('gemini') && !n.includes('1.5') && !n.includes('embedding') && !n.includes('aqa') && !n.includes('tts') && !n.includes('imagen'));
+                                .filter(n => n.includes('gemini') && !n.includes('1.5') && !n.includes('latest') && !n.includes('embedding') && !n.includes('aqa') && !n.includes('tts') && !n.includes('imagen'));
                             if (validNames.length > 0) {
                                 const flashModels = validNames.filter(n => n.includes('flash') && !n.includes('lite')).sort().reverse();
                                 const liteModels = validNames.filter(n => n.includes('flash') && n.includes('lite')).sort().reverse();
                                 const proModels = validNames.filter(n => n.includes('pro')).sort().reverse();
                                 candidateModels = [...new Set([...flashModels, ...liteModels, ...proModels, ...validNames])].slice(0, 4);
                                 try {
-                                    localStorage.setItem('lcl_gemini_models_cache_v72', JSON.stringify({ key: apiKey, models: candidateModels, ts: Date.now() }));
+                                    localStorage.setItem('lcl_gemini_models_cache_v73', JSON.stringify({ key: apiKey, models: candidateModels, ts: Date.now() }));
                                 } catch (e) {}
                             }
                         }
@@ -13674,7 +13692,7 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
                 let lastErrMsg = '';
                 for (const modelName of candidateModels) {
                     const ctrl = new AbortController();
-                    const timer = setTimeout(() => ctrl.abort(), 25000);
+                    const timer = setTimeout(() => ctrl.abort(), 45000);
                     try {
                         const genCfg = {
                             responseMimeType: 'application/json',
@@ -13705,7 +13723,7 @@ QUY TẮC BẮT BUỘC VỀ BẢO HÀNH & GIÁ:
                         }
                         lastErrMsg = data.error?.message || `Lỗi kết nối model ${modelName}`;
                     } catch (err) {
-                        lastErrMsg = err.name === 'AbortError' ? `Quá thời gian chờ (25s) với ${modelName}` : (err.message || String(err));
+                        lastErrMsg = err.name === 'AbortError' ? `Quá thời gian chờ (45s) với ${modelName}` : (err.message || String(err));
                     } finally {
                         clearTimeout(timer);
                     }
