@@ -3902,7 +3902,11 @@
             'modal-item-timeline': 'Chi tiết sản phẩm',
             'modal-ai-scan-receipt': 'AI Quét phiếu',
             'modal-return-exchange': 'Đổi / Trả hàng',
-            'modal-warranty': 'Bảo hành (RMA)'
+            'modal-warranty': 'Bảo hành (RMA)',
+            'modal-import-batch-detail': 'Chi tiết phiếu nhập',
+            'modal-supplier-return': 'Phiếu trả hàng NCC',
+            'modal-pc-builder': 'Dựng bộ PC',
+            'modal-quote-preview': 'Xem trước báo giá'
         };
 
         function injectModalBreadcrumbBar() {
@@ -3943,6 +3947,35 @@
                 closeTopModal();
             }
         });
+
+
+        // --- v84: Quản lý nhiều bản nháp Báo giá / Cấu hình PC ---
+        const LCL_MULTI_QUOTE_DRAFTS_KEY = 'lcl_multi_quote_drafts_v84';
+        window.loadMultiQuoteDrafts = () => {
+            try { return JSON.parse(localStorage.getItem(LCL_MULTI_QUOTE_DRAFTS_KEY) || '[]'); } catch { return []; }
+        };
+        window.saveMultiQuoteDraftItem = (draftObj) => {
+            const list = loadMultiQuoteDrafts();
+            const id = draftObj.id || ('DRAFT-' + Date.now());
+            const entry = {
+                id,
+                customerName: draftObj.customerName || 'Khách lẻ',
+                date: draftObj.date || new Date().toISOString().slice(0, 10),
+                title: draftObj.title || ('Nháp ' + (draftObj.customerName || 'PC')),
+                items: draftObj.items || [],
+                updatedAt: new Date().toLocaleString('vi-VN')
+            };
+            const idx = list.findIndex(x => x.id === id);
+            if (idx >= 0) list[idx] = entry;
+            else list.unshift(entry);
+            localStorage.setItem(LCL_MULTI_QUOTE_DRAFTS_KEY, JSON.stringify(list));
+            return entry;
+        };
+        window.deleteMultiQuoteDraftItem = (id) => {
+            const list = loadMultiQuoteDrafts().filter(x => x.id !== id);
+            localStorage.setItem(LCL_MULTI_QUOTE_DRAFTS_KEY, JSON.stringify(list));
+            return list;
+        };
 
         function closeTopModal() {
             if (modalNavStack.length > 0) {
@@ -5350,7 +5383,7 @@
                     <div class="space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                         <h4 class="font-extrabold text-slate-800">B. Lịch Sử Thanh Toán Công Nợ Cho NCC (${paymentHistory.length} lần)</h4>
-                        ${(appState.supplierReturns || []).filter(r => r.supplierId === p.id).length > 0 ? `<button type="button" onclick="closeModal('modal-customer-debt'); openSupplierReturnModal('${p.id}'); switchSupplierReturnTab('history')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[11px]">Xem phiếu trả hàng NCC (${(appState.supplierReturns || []).filter(r => r.supplierId === p.id).length})</button>` : ''}
+                        ${(appState.supplierReturns || []).filter(r => r.supplierId === p.id).length > 0 ? `<button type="button" onclick="openSupplierReturnModal('${p.id}'); switchSupplierReturnTab('history')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[11px]">Xem phiếu trả hàng NCC (${(appState.supplierReturns || []).filter(r => r.supplierId === p.id).length})</button>` : ''}
                     </div>
                         ${paymentHistory.length === 0 ? '<div class="text-slate-400 italic">Chưa có ghi nhận thanh toán công nợ nào cho NCC này.</div>' : `
                             <div class="overflow-x-auto border border-slate-200 rounded-xl">
@@ -15012,7 +15045,7 @@ QUY TẮC BẮT BUỘC ĐỌC ĐÚNG HÀNG NGANG & CHỐNG TRƯỢT GIÁ:
                     </div>
                     <table class="w-full border-collapse border border-slate-400 mb-3 text-xs">
                         <tr>
-                            <td class="border border-slate-400 p-2 w-3/5"><strong>Kính gửi:</strong> ${q.customerName}</td>
+                            <td class="border border-slate-400 p-2 w-3/5" style="text-decoration:none"><strong>Kính gửi:</strong> <span class="font-bold no-underline" style="text-decoration:none">${q.customerName}</span></td>
                             <td class="border border-slate-400 p-2 w-2/5"><strong>Điện thoại:</strong> ${q.customerPhone || '—'}</td>
                         </tr>
                         <tr>
