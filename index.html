@@ -3951,6 +3951,93 @@
 
         // --- v84: Quản lý nhiều bản nháp Báo giá / Cấu hình PC ---
 
+
+        // --- v87: Toàn bộ 6 nâng cấp (Bảng A4 8 cột, 3 Tab NCC, Lọc ngày/tháng, Sửa/Xóa trả hàng, Bỏ nút Quay lại trùng, Khóa đầu kỳ) ---
+        window.unlockOpeningDebtEditor = () => {
+            if (typeof isAdminUser === 'function' && !isAdminUser()) {
+                showToast('Chỉ tài khoản Admin mới được phép mở khóa sửa Dư Nợ Đầu Kỳ!', 'error');
+                return;
+            }
+            const r = document.getElementById('direct-open-recv-input');
+            const p = document.getElementById('direct-open-pay-input');
+            const rs = document.getElementById('direct-open-reason-input');
+            const btnU = document.getElementById('btn-unlock-open-debt');
+            const btnS = document.getElementById('btn-save-open-debt');
+            if (!r || !p) return;
+            r.readOnly = false; p.readOnly = false;
+            r.classList.remove('bg-slate-100', 'cursor-not-allowed'); r.classList.add('bg-white');
+            p.classList.remove('bg-slate-100', 'cursor-not-allowed'); p.classList.add('bg-white');
+            if (rs) {
+                rs.disabled = false;
+                rs.classList.remove('bg-slate-100'); rs.classList.add('bg-white');
+                rs.focus();
+            }
+            if (btnU) btnU.classList.add('hidden');
+            if (btnS) btnS.classList.remove('hidden');
+            showToast('Đã mở khóa tạm thời. Nhập lý do điều chỉnh trước khi nhấn Xác Nhận Lưu.');
+        };
+
+        window.saveDirectOpeningDebtGuarded = (partnerId, oldRecv, oldPay) => {
+            const rs = (document.getElementById('direct-open-reason-input')?.value || '').trim();
+            if (!rs) {
+                showToast('Vui lòng nhập LÝ DO điều chỉnh dư nợ đầu kỳ để lưu vết!', 'error');
+                document.getElementById('direct-open-reason-input')?.focus();
+                return;
+            }
+            const newRecv = parseMoneyInput(document.getElementById('direct-open-recv-input')?.value || '0');
+            const newPay = parseMoneyInput(document.getElementById('direct-open-pay-input')?.value || '0');
+            if (!confirm(`Xác nhận cập nhật DƯ NỢ ĐẦU KỲ?\n• KH nợ LCL: ${formatDots(oldRecv)} đ → ${formatDots(newRecv)} đ\n• LCL nợ NCC: ${formatDots(oldPay)} đ → ${formatDots(newPay)} đ\n• Lý do: ${rs}`)) return;
+            saveDirectOpeningDebt(partnerId);
+            if (Array.isArray(appState.auditLogs)) {
+                appState.auditLogs.unshift({
+                    id: 'LOG-' + Date.now(),
+                    time: new Date().toLocaleString('vi-VN'),
+                    action: 'Điều chỉnh Dư nợ đầu kỳ',
+                    detail: `Partner ${partnerId}: KH nợ ${formatDots(oldRecv)}→${formatDots(newRecv)}, Nợ NCC ${formatDots(oldPay)}→${formatDots(newPay)} | Lý do: ${rs}`
+                });
+                saveState();
+            }
+        };
+
+        window.editSupplierReturnPrompt = (returnId, supplierId) => {
+            const sr = (appState.supplierReturns || []).find(x => x.id === returnId);
+            if (!sr) return;
+            const newDate = prompt('Sửa Ngày trả hàng (YYYY-MM-DD):', (sr.date || '').slice(0, 10));
+            if (newDate === null) return;
+            const newReason = prompt('Sửa Lý do trả hàng:', sr.reason || '');
+            if (newReason === null) return;
+            if (/^\d{4}-\d{2}-\d{2}$/.test(newDate.trim())) sr.date = newDate.trim();
+            sr.reason = newReason.trim();
+            const supp = (appState.customers || []).find(c => c.id === supplierId);
+            if (supp) supp.updatedAtTs = Date.now();
+            saveState();
+            if (typeof openCustomerDebtModal === 'function') openCustomerDebtModal(supplierId);
+            if (typeof renderSuppliersTable === 'function') renderSuppliersTable();
+            showToast(`Đã cập nhật phiếu trả hàng ${sr.code}!`);
+        };
+
+        window.filterNccBatchesByTime = (mode) => {
+            const dateVal = document.getElementById('ncc-batch-filter-date')?.value || '';
+            const monthVal = document.getElementById('ncc-batch-filter-month')?.value || '';
+            const rows = document.querySelectorAll('#customer-debt-modal-body tbody tr');
+            let shown = 0;
+            rows.forEach(tr => {
+                const txt = tr.innerText || '';
+                if (!/PN-|X\d{5,}/i.test(txt)) return;
+                const dMatch = txt.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+                if (!dMatch) return;
+                const iso = `${dMatch[3]}-${dMatch[2]}-${dMatch[1]}`;
+                let ok = true;
+                if (mode === 'DATE' && dateVal) ok = (iso === dateVal);
+                if (mode === 'MONTH' && monthVal) ok = iso.startsWith(monthVal);
+                if (mode === 'ALL') ok = true;
+                tr.style.display = ok ? '' : 'none';
+                if (ok) shown++;
+            });
+            const info = document.getElementById('ncc-batch-filter-info');
+            if (info) info.textContent = mode === 'ALL' ? '' : `Đang lọc hiển thị ${shown} phiếu`;
+        };
+
         // --- v85: Bảo vệ chống nhân đôi phiếu nhập NCC khi sửa ---
         window.checkDuplicateImportBatch = (supplierId, invoiceDate, totalValue, excludeBatchCode) => {
             if (!supplierId || !invoiceDate) return null;
@@ -4937,23 +5024,24 @@
                     if (!gMap.has(k)) gMap.set(k, { name: it.name, unitPrice: Math.max(0, Number(it.importPrice) || 0), qty: 0 });
                     gMap.get(k).qty += 1;
                 });
-                const itemsHtml = Array.from(gMap.values()).map(g => `
-                    <div class="py-0.5 leading-snug">
-                        • <strong>${g.name}</strong> — SL: <strong>${g.qty}</strong> × ${formatDots(g.unitPrice)} đ = <strong>${formatDots(g.qty * g.unitPrice)} đ</strong>
-                    </div>
-                `).join('');
-                return `
-                    <tr class="align-top">
-                        <td class="border border-slate-400 p-2 whitespace-nowrap">
+                const gRows = Array.from(gMap.values());
+                if (gRows.length === 0) gRows.push({ name: '—', unitPrice: 0, qty: 0 });
+                const rs = gRows.length;
+                return gRows.map((g, idx) => `
+                    <tr class="align-middle ${idx === 0 ? 'border-t-2 border-slate-500' : ''}">
+                        ${idx === 0 ? `<td rowspan="${rs}" class="border border-slate-400 p-1.5 align-top whitespace-nowrap bg-slate-50/60">
                             <div class="font-mono-code font-extrabold text-amber-800">${b.batchCode}</div>
                             <div class="text-[10px] text-slate-600">${formatDate(b.supplierInvoiceDate)}</div>
-                        </td>
-                        <td class="border border-slate-400 p-2 text-[11px]">${itemsHtml}</td>
-                        <td class="border border-slate-400 p-2 text-right font-bold whitespace-nowrap">${formatDots(b.totalAmount)} đ</td>
-                        <td class="border border-slate-400 p-2 text-right text-emerald-700 font-semibold whitespace-nowrap">${formatDots(b.paidAmount)} đ</td>
-                        <td class="border border-slate-400 p-2 text-right font-extrabold whitespace-nowrap ${b.debtAmount > 0 ? 'text-rose-600' : 'text-emerald-700'}">${b.debtAmount > 0 ? formatDots(b.debtAmount) + ' đ' : '0 đ'}</td>
+                        </td>` : ''}
+                        <td class="border border-slate-400 p-1.5 text-[11px] font-medium">${g.name}</td>
+                        <td class="border border-slate-400 p-1.5 text-center font-bold whitespace-nowrap">${g.qty}</td>
+                        <td class="border border-slate-400 p-1.5 text-right whitespace-nowrap">${formatDots(g.unitPrice)} đ</td>
+                        <td class="border border-slate-400 p-1.5 text-right font-semibold whitespace-nowrap">${formatDots(g.qty * g.unitPrice)} đ</td>
+                        ${idx === 0 ? `<td rowspan="${rs}" class="border border-slate-400 p-1.5 align-top text-right font-bold whitespace-nowrap bg-slate-50/60">${formatDots(b.totalAmount)} đ</td>` : ''}
+                        ${idx === 0 ? `<td rowspan="${rs}" class="border border-slate-400 p-1.5 align-top text-right text-emerald-700 font-semibold whitespace-nowrap bg-slate-50/60">${formatDots(b.paidAmount)} đ</td>` : ''}
+                        ${idx === 0 ? `<td rowspan="${rs}" class="border border-slate-400 p-1.5 align-top text-right font-extrabold whitespace-nowrap bg-slate-50/60 ${b.debtAmount > 0 ? 'text-rose-600' : 'text-emerald-700'}">${b.debtAmount > 0 ? formatDots(b.debtAmount) + ' đ' : '0 đ'}</td>` : ''}
                     </tr>
-                `;
+                `).join('');
             }).join('');
 
             const html = `
@@ -5078,17 +5166,20 @@
                             <table class="w-full border-collapse border border-slate-400 text-xs">
                                 <thead class="bg-slate-200 text-slate-900">
                                     <tr>
-                                        <th class="border border-slate-400 p-1.5 text-left w-28">Số Phiếu / Ngày HĐ</th>
-                                        <th class="border border-slate-400 p-1.5 text-left">Chi Tiết Sản Phẩm (Tên • SL • Đơn Giá • Thành Tiền)</th>
-                                        <th class="border border-slate-400 p-1.5 text-right w-24">Giá Trị Phiếu</th>
-                                        <th class="border border-slate-400 p-1.5 text-right w-24">Đã Trả NCC</th>
-                                        <th class="border border-slate-400 p-1.5 text-right w-24">Còn Nợ NCC</th>
+                                        <th class="border border-slate-400 p-1.5 text-left w-24">Số Phiếu / Ngày</th>
+                                        <th class="border border-slate-400 p-1.5 text-left">Tên Sản Phẩm</th>
+                                        <th class="border border-slate-400 p-1.5 text-center w-10">SL</th>
+                                        <th class="border border-slate-400 p-1.5 text-right w-20">Đơn Giá</th>
+                                        <th class="border border-slate-400 p-1.5 text-right w-20">Thành Tiền</th>
+                                        <th class="border border-slate-400 p-1.5 text-right w-22">Giá Trị Phiếu</th>
+                                        <th class="border border-slate-400 p-1.5 text-right w-20">Đã Trả NCC</th>
+                                        <th class="border border-slate-400 p-1.5 text-right w-22">Còn Nợ NCC</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     ${renderBatchDetailRows()}
                                     <tr class="bg-slate-100 font-extrabold">
-                                        <td colspan="2" class="border border-slate-400 p-2 text-right">CỘNG NHẬP HÀNG TRONG KỲ:</td>
+                                        <td colspan="5" class="border border-slate-400 p-2 text-right">CỘNG NHẬP HÀNG TRONG KỲ:</td>
                                         <td class="border border-slate-400 p-2 text-right whitespace-nowrap">${formatDots(periodSupplied)} đ</td>
                                         <td class="border border-slate-400 p-2 text-right text-emerald-700 whitespace-nowrap">${formatDots(periodSuppPaidBatches)} đ</td>
                                         <td class="border border-slate-400 p-2 text-right text-rose-600 whitespace-nowrap">${formatDots(periodSuppDebt)} đ</td>
@@ -5218,24 +5309,31 @@
                     </div>
                 </div>
 
-                <!-- Khung nhập/chỉnh sửa trực tiếp Dư nợ đầu kỳ ngay trong hồ sơ KH / NCC -->
-                <div id="opening-debt-editor-box" class="${(st.openingReceivable > 0 || st.openingPayable > 0) ? '' : 'hidden'} p-3.5 rounded-2xl bg-indigo-50/90 border border-indigo-200 space-y-2.5">
+                <!-- Khung nhập/chỉnh sửa trực tiếp Dư nợ đầu kỳ (v87: Mặc định khóa 🔒 bảo vệ Admin) -->
+                <div id="opening-debt-editor-box" class="hidden p-3.5 rounded-2xl bg-indigo-50/90 border border-indigo-200 space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="font-extrabold text-indigo-950 text-xs"><i class="fa-solid fa-scale-balanced text-indigo-600 mr-1"></i>Chốt Số Dư Công Nợ Đầu Kỳ (Trước Khi Dùng App):</span>
-                        <span class="text-[10px] text-indigo-700 font-semibold">Không cần tạo mã sản phẩm ảo • Gõ thẳng số tiền nợ hiện tại</span>
+                        <span class="font-extrabold text-indigo-950 text-xs"><i class="fa-solid fa-lock text-amber-600 mr-1"></i>Chốt Số Dư Công Nợ Đầu Kỳ (Đã Khóa Bảo Vệ):</span>
+                        <span class="text-[10px] text-indigo-700 font-semibold">Chỉ Admin mới được mở khóa sửa • Bắt buộc nhập lý do</span>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-                        <div class="sm:col-span-4">
-                            <label class="block text-[10px] font-bold text-blue-900 uppercase mb-1">Khách Hàng Nợ LCL Đầu Kỳ (₫)</label>
-                            <input id="direct-open-recv-input" type="text" value="${formatDots(st.openingReceivable)}" oninput="formatMoneyInput(this)" class="w-full px-3 py-1.5 rounded-xl border border-blue-300 bg-white font-extrabold text-blue-700 text-right">
+                        <div class="sm:col-span-3">
+                            <label class="block text-[10px] font-bold text-blue-900 uppercase mb-1">KH Nợ LCL Đầu Kỳ (₫)</label>
+                            <input id="direct-open-recv-input" type="text" readonly value="${formatDots(st.openingReceivable)}" oninput="formatMoneyInput(this)" class="w-full px-3 py-1.5 rounded-xl border border-blue-200 bg-slate-100 font-extrabold text-blue-700 text-right cursor-not-allowed">
                         </div>
-                        <div class="sm:col-span-4">
+                        <div class="sm:col-span-3">
                             <label class="block text-[10px] font-bold text-amber-900 uppercase mb-1">LCL Nợ NCC Đầu Kỳ (₫)</label>
-                            <input id="direct-open-pay-input" type="text" value="${formatDots(st.openingPayable)}" oninput="formatMoneyInput(this)" class="w-full px-3 py-1.5 rounded-xl border border-amber-300 bg-white font-extrabold text-rose-600 text-right">
+                            <input id="direct-open-pay-input" type="text" readonly value="${formatDots(st.openingPayable)}" oninput="formatMoneyInput(this)" class="w-full px-3 py-1.5 rounded-xl border border-amber-200 bg-slate-100 font-extrabold text-rose-600 text-right cursor-not-allowed">
                         </div>
-                        <div class="sm:col-span-4">
-                            <button type="button" onclick="saveDirectOpeningDebt('${p.id}')" class="w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-[11px] shadow-xs">
-                                <i class="fa-solid fa-floppy-disk mr-1"></i> Lưu Dư Nợ Đầu Kỳ
+                        <div class="sm:col-span-3">
+                            <label class="block text-[10px] font-bold text-slate-700 uppercase mb-1">Lý do điều chỉnh</label>
+                            <input id="direct-open-reason-input" type="text" disabled placeholder="VD: Chốt biên bản đối chiếu..." class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-100 text-[11px] font-semibold">
+                        </div>
+                        <div class="sm:col-span-3">
+                            <button id="btn-unlock-open-debt" type="button" onclick="unlockOpeningDebtEditor()" class="w-full py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-[11px] shadow-xs">
+                                <i class="fa-solid fa-lock-open mr-1"></i> Mở Khóa Sửa (Admin)
+                            </button>
+                            <button id="btn-save-open-debt" type="button" onclick="saveDirectOpeningDebtGuarded('${p.id}', ${st.openingReceivable || 0}, ${st.openingPayable || 0})" class="hidden w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-[11px] shadow-xs">
+                                <i class="fa-solid fa-floppy-disk mr-1"></i> Xác Nhận Lưu
                             </button>
                         </div>
                     </div>
@@ -5347,6 +5445,16 @@
                 html += `
                     <div class="space-y-2">
                         <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-1.5 pb-1.5 border-b border-slate-200">
+                                <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                    <span class="font-bold text-slate-600"><i class="fa-solid fa-calendar-days text-amber-600 mr-1"></i>Lọc ngày HĐ:</span>
+                                    <input id="ncc-batch-filter-date" type="date" onchange="filterNccBatchesByTime('DATE')" class="px-2 py-1 rounded-lg border border-slate-300 bg-white font-semibold">
+                                    <span class="font-bold text-slate-600 ml-1">Lọc tháng:</span>
+                                    <input id="ncc-batch-filter-month" type="month" onchange="filterNccBatchesByTime('MONTH')" class="px-2 py-1 rounded-lg border border-slate-300 bg-white font-semibold">
+                                    <button type="button" onclick="document.getElementById('ncc-batch-filter-date').value=''; document.getElementById('ncc-batch-filter-month').value=''; filterNccBatchesByTime('ALL');" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">Tất cả</button>
+                                    <span id="ncc-batch-filter-info" class="text-amber-700 font-bold ml-1"></span>
+                                </div>
+                            </div>
                             <h4 class="font-extrabold text-slate-800">A. Danh Sách Phiếu Nhập Hàng Từ NCC (${importBatches.length} phiếu • ${st.suppliedCount} sản phẩm)</h4>
                             <span class="text-[11px] text-slate-500">Bấm vào mã phiếu để xem chi tiết gộp gọn sản phẩm</span>
                         </div>
@@ -5543,7 +5651,7 @@
                                         <th class="py-2 px-3">Sản Phẩm Đã Trả NCC</th>
                                         <th class="py-2 px-3 text-center">Hình Thức</th>
                                         <th class="py-2 px-3 text-right">Giá Trị Trừ Nợ / Hoàn</th>
-                                        <th class="py-2 px-3 text-right">In Phiếu</th>
+                                        <th class="py-2 px-3 text-right">Thao Tác</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-amber-100">
@@ -5562,7 +5670,11 @@
                                             </td>
                                             <td class="py-2 px-3 text-right font-extrabold text-emerald-700 whitespace-nowrap">${formatSensitiveVND(sr.totalAmount)}</td>
                                             <td class="py-2 px-3 text-right whitespace-nowrap">
-                                                <button type="button" onclick="printSupplierReturnReceipt('${sr.id}')" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10px]"><i class="fa-solid fa-print mr-1"></i>In Phiếu</button>
+                                                <div class="inline-flex items-center gap-1">
+                                                    <button type="button" onclick="printSupplierReturnReceipt('${sr.id}')" title="In phiếu trả hàng NCC" class="px-2 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10px]"><i class="fa-solid fa-print mr-1"></i>In</button>
+                                                    <button type="button" onclick="editSupplierReturnPrompt('${sr.id}', '${p.id}')" title="Sửa ngày / lý do phiếu trả hàng" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[10px]"><i class="fa-solid fa-pen"></i></button>
+                                                    <button type="button" onclick="deleteSupplierReturn('${sr.id}', '${p.id}')" title="Hủy phiếu trả (Hoàn hàng về kho Sẵn bán & cộng lại nợ NCC)" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-[10px]"><i class="fa-solid fa-trash"></i></button>
+                                                </div>
                                             </td>
                                         </tr>
                                     `).join('')}
