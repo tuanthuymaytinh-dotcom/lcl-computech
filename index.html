@@ -3905,7 +3905,8 @@
             'modal-import-batch-detail': 'Chi tiết phiếu nhập',
             'modal-supplier-return': 'Phiếu trả hàng NCC',
             'modal-pc-builder': 'Dựng bộ PC',
-            'modal-quote-preview': 'Xem trước báo giá'
+            'modal-quote-preview': 'Xem trước báo giá',
+            'modal-integrity-guard': 'Bảo vệ dữ liệu'
         };
 
         function injectModalBreadcrumbBar() {
@@ -6631,7 +6632,23 @@
             }
             if (u.supplierId) {
                 const supp = appState.customers.find(c => c.id === u.supplierId);
-                showIntegrityGuardModal(`Không thể xóa lô <strong>${u.name}</strong> vì đã gắn giao dịch nhập từ NCC <strong>${supp?.name || u.supplierId}</strong> (Phiếu <strong>${u.importBatchCode || 'nhập kho'}</strong>). Hãy dùng chức năng <strong>Trả Hàng NCC</strong> hoặc <strong>Kiểm Kê & Cân Bằng</strong> nếu cần điều chỉnh tồn.`);
+                const totalInLot = row.units.length;
+                const totalLotCost = row.units.reduce((s, x) => s + (Number(x.importPrice) || 0), 0);
+                openDeleteConfirmModal(
+                    `Xóa ${totalInLot} SP Chưa Bán Khỏi Phiếu ${u.importBatchCode || 'Nhập NCC'}?`,
+                    `Lô <strong>${u.name}</strong> (gồm <strong>${totalInLot}</strong> chiếc đang <strong>Sẵn bán</strong>, chưa phát sinh bán hàng hay bảo hành) đang gắn NCC <strong>${supp?.name || u.supplierId}</strong>.<br><br>Khi xóa, hệ thống sẽ <strong>tự động trừ ${formatVND(totalLotCost)}</strong> ra khỏi tổng phiếu nhập và công nợ NCC mà <strong>không tạo phiếu trả hàng ảo</strong>.`,
+                    () => {
+                        const idSet = new Set(row.units.map(x => x.id));
+                        appState.items = appState.items.filter(i => !idSet.has(i.id));
+                        if (supp) supp.updatedAtTs = Date.now();
+                        saveState();
+                        closeModal('modal-item-timeline');
+                        renderInventory();
+                        renderDashboard();
+                        if (typeof renderSuppliersTable === 'function') renderSuppliersTable();
+                        showToast(`Đã xóa ${totalInLot} "${u.name}" và tự trừ ${formatVND(totalLotCost)} khỏi công nợ NCC!`);
+                    }
+                );
                 return;
             }
             const totalInLot = row.units.length;
@@ -12149,6 +12166,28 @@
             const q = (document.getElementById('supp-search')?.value || '').trim().toLowerCase();
             const filter = document.getElementById('supp-debt-filter')?.value || 'ALL';
 
+            const _lastSuppTs = (c) => {
+                let t = Number(c.updatedAtTs) || 0;
+                (appState.items || []).forEach(it => {
+                    if (it.supplierId === c.id) {
+                        const d = Date.parse(it.supplierInvoiceDate || it.importDate || it.date || '');
+                        if (!isNaN(d) && d > t) t = d;
+                    }
+                });
+                (appState.supplierPayments || []).forEach(pm => {
+                    if (pm.supplierId === c.id) {
+                        const d = Date.parse(pm.date || '');
+                        if (!isNaN(d) && d > t) t = d;
+                    }
+                });
+                (appState.supplierReturns || []).forEach(rt => {
+                    if (rt.supplierId === c.id) {
+                        const d = Date.parse(rt.date || '');
+                        if (!isNaN(d) && d > t) t = d;
+                    }
+                });
+                return t;
+            };
             const list = appState.customers.filter(c => {
                 if (c.role !== 'SUPPLIER' && c.role !== 'BOTH') return false;
                 const st = getPartnerLedgerStats(c);
@@ -12156,6 +12195,10 @@
                 if (filter === 'TWO_WAY' && c.role !== 'BOTH') return false;
                 if (q && !`${c.name} ${c.phone} ${c.address}`.toLowerCase().includes(q)) return false;
                 return true;
+            }).sort((a, b) => {
+                const diff = _lastSuppTs(b) - _lastSuppTs(a);
+                if (diff !== 0) return diff;
+                return (getPartnerLedgerStats(b).totalSupplied || 0) - (getPartnerLedgerStats(a).totalSupplied || 0);
             });
 
             tbody.innerHTML = list.length === 0
