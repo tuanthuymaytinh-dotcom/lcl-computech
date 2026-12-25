@@ -4029,6 +4029,55 @@
 
 
 
+
+        // --- v96: Sửa lỗi Lưu Cập Nhật Đơn Hàng (hoàn kho tạm đơn cũ) + Đồng bộ toggle Báo giá dựng PC ---
+        if (typeof window.submitSaleOrder === 'function' && !window.submitSaleOrder._v96Patched) {
+            const _origSubmitSale = window.submitSaleOrder;
+            const wrappedSubmit = function(...args) {
+                const editId = window._editingOrderIdV95;
+                if (editId && typeof appState !== 'undefined' && Array.isArray(appState.orders)) {
+                    const oldIdx = appState.orders.findIndex(o => o.id === editId);
+                    if (oldIdx !== -1) {
+                        const oldOrder = appState.orders[oldIdx];
+                        // Hoàn kho tạm các linh kiện vật lý của đơn cũ để tránh báo lỗi "không đủ hàng tồn kho"
+                        (oldOrder.items || []).forEach(oi => {
+                            if (oi.isService || oi.serial === 'DICH-VU') return;
+                            const inv = (appState.items || []).find(i => i.id === oi.itemId);
+                            if (inv) {
+                                inv.status = 'AVAILABLE';
+                                delete inv.soldOrderId;
+                                delete inv.soldDate;
+                            }
+                        });
+                        // Xóa tạm đơn cũ để ghi đè sạch (không bị nhân đôi đơn hàng/công nợ)
+                        appState.orders.splice(oldIdx, 1);
+                        window._editingOrderIdV95 = null;
+                        const banner = document.getElementById('sales-edit-banner');
+                        if (banner) banner.classList.add('hidden');
+                        const submitBtn = document.querySelector('#tab-sales button[onclick*="submitSaleOrder"]');
+                        if (submitBtn) submitBtn.innerHTML = '<i class="fa-solid fa-check-circle mr-1.5"></i> Hoàn Tất Xuất Kho & In Phiếu Bảo Hành';
+                    }
+                }
+                return _origSubmitSale.apply(this, args);
+            };
+            wrappedSubmit._v96Patched = true;
+            window.submitSaleOrder = wrappedSubmit;
+        }
+
+        // Gắn sự kiện lưu & đồng bộ ngay khi bật/tắt nút "Hiển thị cột Tình trạng" trong Dựng Bộ PC
+        window.v96GetBuildPcQuoteOptions = () => {
+            const showCond = document.getElementById('bpc-show-condition-toggle')?.checked !== false;
+            const customNote = (document.getElementById('bpc-quote-custom-note')?.value || '').trim();
+            return { showCond, customNote };
+        };
+        document.addEventListener('change', (e) => {
+            if (e.target && e.target.id === 'bpc-show-condition-toggle') {
+                if (typeof showToast === 'function') {
+                    showToast(e.target.checked ? 'Đã bật cột Tình trạng trên báo giá PC.' : 'Đã ẩn cột Tình trạng trên báo giá PC.');
+                }
+            }
+        });
+
         // --- v95: Sửa đơn hàng trên tab Bán Hàng + Dịch vụ/Công thợ + Toggle cột Tình trạng ---
         window._editingOrderIdV95 = null;
 
@@ -4193,7 +4242,7 @@
             let salesRev = 0, cogs = 0, serviceRev = 0;
             (appState.orders || []).forEach(o => {
                 if (!matchDate(o.date)) return;
-                salesRev += Number(o.totalAmount || o.finalTotal || 0);
+                salesRev += Number(o.total || o.totalAmount || o.finalTotal || 0);
                 (o.items || []).forEach(oi => {
                     const inv = (appState.items || []).find(i => i.id === oi.itemId);
                     cogs += Number(oi.importPrice || (inv && inv.importPrice) || 0);
@@ -4204,13 +4253,13 @@
             let opex = 0, otherIncome = 0;
             const excludeKw = /trả nợ|thu nợ|ncc|nạp quỹ|rút quỹ|đầu kỳ/i;
             const serviceKw = /sửa chữa|dịch vụ|cài win|vệ sinh|lắp đặt|bảo trì|tiền công/i;
-            const cashEntries = appState.cashbook || appState.transactions || appState.expenses || [];
+            const cashEntries = appState.finance || appState.cashbook || appState.transactions || appState.expenses || [];
             cashEntries.forEach(t => {
                 if (!matchDate(t.date || t.createdAt)) return;
                 const amt = Number(t.amount || 0);
                 const cat = `${t.category || ''} ${t.note || ''} ${t.description || ''} ${t.type || ''}`;
                 if (excludeKw.test(cat)) return;
-                const isIn = (t.type === 'IN' || t.type === 'INCOME' || t.kind === 'THU');
+                const isIn = (t.type === 'IN' || t.type === 'INCOME' || t.type === 'THU' || t.kind === 'THU');
                 if (isIn) {
                     if (serviceKw.test(cat)) serviceRev += amt;
                     else otherIncome += amt;
@@ -7979,7 +8028,11 @@
         function clearItemDraftQueue() {
             itemDraftQueue = [];
             editingDraftIndex = -1;
+            if (typeof LCLAutoDraft !== 'undefined' && typeof LCLAutoDraft.clear === 'function') {
+                LCLAutoDraft.clear('NEW_ITEM_IMPORT', false);
+            }
             renderItemDraftQueue();
+            if (typeof showToast === 'function') showToast('Đã xóa sạch phiếu nháp!');
         }
 
         function renderItemDraftQueue() {
