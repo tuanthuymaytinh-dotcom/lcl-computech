@@ -6876,19 +6876,24 @@
             const filtered = appState.items.filter(it => {
                 if (cat !== 'ALL' && it.category !== cat) return false;
                 const availQty = modelCountMap.get((it.name || '').trim().toLowerCase()) || 0;
-                if (status === 'LOW_STOCK') {
-                    if (it.status !== 'AVAILABLE' || availQty > 1) return false;
-                } else if (status === 'AGING_30') {
-                    if (it.status !== 'AVAILABLE' || !it.importDate) return false;
-                    const ageDays = Math.floor((new Date(getTodayStr() + 'T00:00:00').getTime() - new Date(it.importDate + 'T00:00:00').getTime()) / 86400000);
-                    if (ageDays < 30) return false;
-                } else if (!q && status !== 'ALL' && it.status !== status) {
-                    return false;
+                if (!q) {
+                    if (status === 'LOW_STOCK') {
+                        if (it.status !== 'AVAILABLE' || availQty > 1) return false;
+                    } else if (status === 'AGING_30') {
+                        if (it.status !== 'AVAILABLE' || !it.importDate) return false;
+                        const ageDays = Math.floor((new Date(getTodayStr() + 'T00:00:00').getTime() - new Date(it.importDate + 'T00:00:00').getTime()) / 86400000);
+                        if (ageDays < 30) return false;
+                    } else if (status !== 'ALL' && it.status !== status) {
+                        return false;
+                    }
+                } else if (status === 'SOLD' || status === 'WARRANTY' || status === 'RETURNED_SUPPLIER') {
+                    if (it.status !== status) return false;
                 }
                 if (q) {
                     const supp = appState.customers.find(c => c.id === it.supplierId);
                     const hay = stripViTones(`${it.name} ${it.serial} ${it.id} ${it.importBatchCode || ''} ${getItemFullSpecs(it)} ${supp?.name || ''}`);
-                    if (!hay.includes(q)) return false;
+                    const qTerms = q.split(/\s+/).filter(Boolean);
+                    if (!qTerms.every(t => hay.includes(t))) return false;
                 }
                 return true;
             }).sort((a, b) => {
