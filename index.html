@@ -4030,6 +4030,21 @@
 
 
 
+
+        // --- v98: Click ảnh hoặc tên SP (kể cả đã hết hàng) để mở Thẻ Kho 2 chiều Nhập - Xuất ---
+        document.addEventListener('click', (e) => {
+            const target = e.target && e.target.closest ? e.target.closest('[data-stock-card-name]') : null;
+            if (!target) return;
+            const raw = target.getAttribute('data-stock-card-name') || '';
+            let name = '';
+            try { name = decodeURIComponent(raw); } catch (_) { name = raw; }
+            if (name && typeof window.openStockCardModalV92 === 'function') {
+                e.preventDefault();
+                e.stopPropagation();
+                window.openStockCardModalV92(name);
+            }
+        });
+
         // --- v96: Sửa lỗi Lưu Cập Nhật Đơn Hàng (hoàn kho tạm đơn cũ) + Đồng bộ toggle Báo giá dựng PC ---
         if (typeof window.submitSaleOrder === 'function' && !window.submitSaleOrder._v96Patched) {
             const _origSubmitSale = window.submitSaleOrder;
@@ -6727,20 +6742,24 @@
                         : isLow
                         ? `<span class="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 font-extrabold text-[10px]">SẮP HẾT • CÒN 1 SP</span>`
                         : `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">Còn ${m.availableCount} SP</span>`;
+                    const sampleItem = (appState.items || []).find(i => (i.name || '').trim().toLowerCase() === (m.name || '').trim().toLowerCase() && i.imageUrl) || (appState.items || []).find(i => (i.name || '').trim().toLowerCase() === (m.name || '').trim().toLowerCase());
+                    const imgUrl = m.imageUrl || (sampleItem && sampleItem.imageUrl) || '';
+                    const encodedName = encodeURIComponent(m.name || '');
+                    const thumbHtml = imgUrl
+                        ? `<img src="${imgUrl}" alt="" data-stock-card-name="${encodedName}" title="Click để xem Thẻ Kho (Nhập - Xuất)" class="w-10 h-10 rounded-lg object-cover border border-slate-200 bg-white shrink-0 cursor-pointer hover:ring-2 hover:ring-amber-400 transition">`
+                        : `<div data-stock-card-name="${encodedName}" title="Click để xem Thẻ Kho (Nhập - Xuất)" class="w-10 h-10 rounded-lg border border-slate-200 bg-slate-100 flex items-center justify-center text-slate-400 shrink-0 cursor-pointer hover:bg-amber-50 hover:text-amber-600 transition"><i class="fa-solid fa-box text-xs"></i></div>`;
                     return `
-                        <div class="p-3 rounded-xl border ${isOut ? 'border-rose-300 bg-rose-50/40' : isLow ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200 bg-slate-50/60'} flex items-center justify-between gap-2 text-xs">
-                            <div class="min-w-0">
-                                <div class="font-bold text-slate-900 truncate cursor-pointer hover:text-amber-700 underline decoration-dotted" title="${m.name}" onclick="openStockCardModalV92('${m.name.replace(/'/g, "\\'")}')">${m.name}</div>
-                                <div class="mt-1 flex items-center gap-2">${badge}<span class="text-[10px] text-slate-500">Đã bán: ${m.soldCount}</span></div>
+                        <div class="p-3 rounded-xl border ${isOut ? 'border-rose-300 bg-rose-50/40' : isLow ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200 bg-slate-50/60'} flex items-center justify-between gap-2.5 text-xs">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                ${thumbHtml}
+                                <div class="min-w-0">
+                                    <div data-stock-card-name="${encodedName}" class="font-bold text-slate-900 truncate cursor-pointer hover:text-amber-700 underline decoration-dotted" title="Click để xem Thẻ Kho (Nhập - Xuất): ${m.name}">${m.name}</div>
+                                    <div class="mt-1 flex items-center gap-2">${badge}<span class="text-[10px] text-slate-500">Đã bán: ${m.soldCount}</span></div>
+                                </div>
                             </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <button type="button" onclick="openStockCardModalV92('${m.name.replace(/'/g, "\\'")}')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-300 hover:bg-amber-100 text-amber-900 font-bold text-[10px]">
-                                    <i class="fa-solid fa-boxes-stacked mr-1"></i>Thẻ kho
-                                </button>
-                                <button onclick="openItemModalWithTemplate('${m.name.replace(/'/g, "\\'")}')" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold text-[10px]">
+                            <button type="button" onclick="openItemModalWithTemplate('${m.name.replace(/'/g, "\\'")}')" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold text-[10px] shrink-0">
                                 + Nhập thêm
                             </button>
-                            </div>
                         </div>
                     `;
                 }).join('');
