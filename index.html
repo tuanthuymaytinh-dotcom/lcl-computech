@@ -3999,6 +3999,42 @@
 
 
 
+
+        // --- v93: Giữ con trỏ khi sửa giá + Ưu tiên tìm chữ đầu + Click cả dòng NCC ---
+        (function initV93Enhancements() {
+            // Mục #3: Giữ vị trí con trỏ khi định dạng dấu chấm hàng nghìn ở ô giá
+            if (typeof window.formatMoneyInput === 'function' && !window.formatMoneyInput._v93Patched) {
+                const _origFmt = window.formatMoneyInput;
+                const wrapped = function(el) {
+                    if (!el || typeof el.value !== 'string') return _origFmt(el);
+                    const selStart = el.selectionStart || 0;
+                    const digitsBefore = el.value.slice(0, selStart).replace(/\D/g, '').length;
+                    const res = _origFmt(el);
+                    let pos = 0, seen = 0;
+                    while (pos < el.value.length && seen < digitsBefore) {
+                        if (/\d/.test(el.value[pos])) seen++;
+                        pos++;
+                    }
+                    try { el.setSelectionRange(pos, pos); } catch (_) {}
+                    return res;
+                };
+                wrapped._v93Patched = true;
+                window.formatMoneyInput = wrapped;
+            }
+
+            // Mục #8: Click vào bất kỳ khoảng trống nào trên dòng NCC đều mở chi tiết công nợ NCC
+            document.addEventListener('click', (e) => {
+                const tr = e.target.closest('#suppliers-tbody tr');
+                if (!tr) return;
+                if (e.target.closest('button, a, input, select, textarea, label')) return;
+                const link = tr.querySelector('a, button[onclick*="openCustomerDebtModal"], [onclick*="openCustomerDebtModal"]');
+                if (link) link.click();
+            });
+            const style = document.createElement('style');
+            style.textContent = '#suppliers-tbody tr { cursor: pointer; } #suppliers-tbody tr:hover { background-color: #f8fafc; }';
+            document.head.appendChild(style);
+        })();
+
         // --- v92: P&L 3 Tầng + Thẻ Kho Vòng Đời Sản Phẩm ---
         window.renderPnl3TierReportV92 = () => {
             const tbody = document.getElementById('pnl-3tier-tbody');
@@ -7736,10 +7772,7 @@
                 const el = document.getElementById(id);
                 if (el) el.value = '';
             });
-            const suppSelReset = document.getElementById('item-supplier-select');
-            if (suppSelReset && !suppSelReset.dataset.lockSupplier) {
-                suppSelReset.value = '';
-            }
+            // v93: Giữ nguyên NCC, Ngày HĐ, Mã PN khi đang thêm dần SP trong cùng 1 phiếu nhập
             updateItemPriceWords();
         }
 
