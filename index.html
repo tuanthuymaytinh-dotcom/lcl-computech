@@ -4236,7 +4236,19 @@
             const tbody = document.getElementById('pnl-3tier-tbody');
             if (!tbody || typeof appState === 'undefined') return;
             const exactDate = (document.getElementById('report-exact-date-picker')?.value || '').trim();
-            const matchDate = (d) => !exactDate || (String(d || '').slice(0, 10) === exactDate);
+            const periodMode = (typeof currentReportPeriod !== 'undefined' && currentReportPeriod) ? currentReportPeriod : 'DAY';
+            const now = new Date();
+            const curYear = String(now.getFullYear());
+            const curMonth = String(now.getFullYear()) + '-' + String(now.getMonth() + 1).padStart(2, '0');
+            const matchDate = (d) => {
+                const s = String(d || '').slice(0, 10);
+                if (!s) return true;
+                if (exactDate) return s === exactDate;
+                if (periodMode === 'YEAR') return s.startsWith(curYear);
+                if (periodMode === 'MONTH') return s.startsWith(curMonth);
+                if (periodMode === 'ALL') return true;
+                return true;
+            };
 
             // Tầng 1: Bán hàng + Giá vốn
             let salesRev = 0, cogs = 0, serviceRev = 0;
@@ -6718,12 +6730,17 @@
                     return `
                         <div class="p-3 rounded-xl border ${isOut ? 'border-rose-300 bg-rose-50/40' : isLow ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200 bg-slate-50/60'} flex items-center justify-between gap-2 text-xs">
                             <div class="min-w-0">
-                                <div class="font-bold text-slate-900 truncate" title="${m.name}">${m.name}</div>
+                                <div class="font-bold text-slate-900 truncate cursor-pointer hover:text-amber-700 underline decoration-dotted" title="${m.name}" onclick="openStockCardModalV92('${m.name.replace(/'/g, "\\'")}')">${m.name}</div>
                                 <div class="mt-1 flex items-center gap-2">${badge}<span class="text-[10px] text-slate-500">Đã bán: ${m.soldCount}</span></div>
                             </div>
-                            <button onclick="openItemModalWithTemplate('${m.name.replace(/'/g, "\\'")}')" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold text-[10px] shrink-0">
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="openStockCardModalV92('${m.name.replace(/'/g, "\\'")}')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-300 hover:bg-amber-100 text-amber-900 font-bold text-[10px]">
+                                    <i class="fa-solid fa-boxes-stacked mr-1"></i>Thẻ kho
+                                </button>
+                                <button onclick="openItemModalWithTemplate('${m.name.replace(/'/g, "\\'")}')" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 font-bold text-[10px]">
                                 + Nhập thêm
                             </button>
+                            </div>
                         </div>
                     `;
                 }).join('');
@@ -13188,6 +13205,7 @@
 
         function setReportPeriod(period) {
             currentReportPeriod = period || 'DAY';
+            if (typeof window.renderPnl3TierReportV92 === 'function') setTimeout(() => window.renderPnl3TierReportV92(), 0);
             document.querySelectorAll('.rep-period-btn').forEach(btn => {
                 if (btn.dataset.period === currentReportPeriod) {
                     btn.className = 'rep-period-btn px-3 py-1.5 rounded-lg bg-slate-900 text-white';
