@@ -1589,6 +1589,7 @@
                                     <div class="flex gap-1">
                                         <select id="fin-category" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white font-semibold"></select>
                                         <button type="button" onclick="toggleInlineCategoryBox('fin-inline-cat-box')" title="Thêm nhóm chi phí / dịch vụ mới" class="px-2.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold shrink-0">+</button>
+                                        <button type="button" onclick="deleteSelectedFinanceCategoryV105()" title="Xóa / Bớt nhóm chi phí đang chọn" class="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-extrabold shrink-0">−</button>
                                     </div>
                                 </div>
                             </div>
@@ -1724,29 +1725,6 @@
                     </div>
 
 
-                    <!-- v92: BÁO CÁO LỢI NHUẬN 3 TẦNG CHUẨN KẾ TOÁN (P&L) -->
-                    <div id="pnl-3tier-card" class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden text-xs">
-                        <div class="px-5 py-3.5 bg-gradient-to-r from-slate-900 to-indigo-950 text-white flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                                <div class="font-extrabold text-sm flex items-center gap-2"><i class="fa-solid fa-layer-group text-emerald-400"></i>Báo Cáo Lợi Nhuận 3 Tầng (P&L Chuẩn Kế Toán)</div>
-                                <div class="text-[11px] text-slate-300 mt-0.5">Tự động cộng Thu dịch vụ/sửa chữa & trừ Chi phí vận hành (xăng xe, ship, điện nước, lương...) — Loại trừ trả nợ NCC & thu nợ cũ</div>
-                            </div>
-                            <button type="button" onclick="renderPnl3TierReportV92()" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white font-bold text-[11px]"><i class="fa-solid fa-rotate mr-1"></i>Cập nhật P&L</button>
-                        </div>
-                        <div class="p-4 overflow-x-auto">
-                            <table class="w-full text-left border-collapse text-xs min-w-[520px]">
-                                <thead>
-                                    <tr class="border-b-2 border-slate-200 text-[11px] font-bold uppercase text-slate-500 bg-slate-50">
-                                        <th class="py-2 px-3">Chỉ Tiêu Hạch Toán</th>
-                                        <th class="py-2 px-3 text-right w-44">Giá Trị (₫)</th>
-                                        <th class="py-2 px-3 w-56">Nguồn Dữ Liệu / Ghi Chú</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="pnl-3tier-tbody" class="divide-y divide-slate-100"></tbody>
-                            </table>
-                        </div>
-                    </div>
-
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
                         <div onclick="scrollToReportSection('report-orders-section')" class="cursor-pointer bg-white p-4 rounded-2xl border border-slate-200 hover:border-blue-500 shadow-2xs transition">
                             <div class="text-slate-500 font-bold">Tổng Doanh Thu Kỳ</div>
@@ -1822,7 +1800,32 @@
                     </div>
 
                     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                        <div id="report-orders-section" class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
+                        
+                    <!-- v92: BÁO CÁO LỢI NHUẬN 3 TẦNG CHUẨN KẾ TOÁN (P&L) -->
+                    <div id="pnl-3tier-card" class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden text-xs">
+                        <div class="px-5 py-3.5 bg-gradient-to-r from-slate-900 to-indigo-950 text-white flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <div class="font-extrabold text-sm flex items-center gap-2"><i class="fa-solid fa-layer-group text-emerald-400"></i>Báo Cáo Lợi Nhuận 3 Tầng (P&L Chuẩn Kế Toán)</div>
+                                <div class="text-[11px] text-slate-300 mt-0.5">Tự động cộng Thu dịch vụ/sửa chữa & trừ Chi phí vận hành (xăng xe, ship, điện nước, lương...) — Loại trừ trả nợ NCC & thu nợ cũ</div>
+                            </div>
+                            <button type="button" onclick="renderPnl3TierReportV92()" class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white font-bold text-[11px]"><i class="fa-solid fa-rotate mr-1"></i>Cập nhật P&L</button>
+                        </div>
+                        <div class="p-4 overflow-x-auto">
+                            <table class="w-full text-left border-collapse text-xs min-w-[520px]">
+                                <thead>
+                                    <tr class="border-b-2 border-slate-200 text-[11px] font-bold uppercase text-slate-500 bg-slate-50">
+                                        <th class="py-2 px-3">Chỉ Tiêu Hạch Toán</th>
+                                        <th class="py-2 px-3 text-right w-44">Giá Trị (₫)</th>
+                                        <th class="py-2 px-3 w-56">Nguồn Dữ Liệu / Ghi Chú</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="pnl-3tier-tbody" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+
+<div id="report-orders-section" class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
                             <h3 class="font-extrabold text-slate-900 text-sm">Lợi Nhuận Chi Tiết Theo Từng Đơn Hàng (Click để soi từng sản phẩm & nguồn NCC)</h3>
                             <div class="overflow-x-auto">
                                 <table class="w-full text-left border-collapse text-xs">
@@ -4033,6 +4036,111 @@
 
 
 
+
+        // --- v105: Xóa/Bớt nhóm Thu-Chi + Sửa khoản Thu-Chi + Bảng Chi Tiết Thu/Chi trong Modal Kỳ/Ngày ---
+        window.deleteSelectedFinanceCategoryV105 = () => {
+            const sel = document.getElementById('fin-category');
+            const type = document.getElementById('fin-type')?.value || 'EXPENSE';
+            if (!sel || !sel.value) return;
+            const catName = sel.value;
+            if (!confirm(`Bạn có chắc muốn xóa/bớt nhóm "${catName}" khỏi danh sách?`)) return;
+            if (!appState.customFinanceCategories) appState.customFinanceCategories = { INCOME: [], EXPENSE: [] };
+            if (!appState.hiddenFinanceCategories) appState.hiddenFinanceCategories = { INCOME: [], EXPENSE: [] };
+            if (Array.isArray(appState.customFinanceCategories[type])) {
+                appState.customFinanceCategories[type] = appState.customFinanceCategories[type].filter(c => c !== catName);
+            }
+            if (!Array.isArray(appState.hiddenFinanceCategories[type])) appState.hiddenFinanceCategories[type] = [];
+            if (!appState.hiddenFinanceCategories[type].includes(catName)) {
+                appState.hiddenFinanceCategories[type].push(catName);
+            }
+            Array.from(sel.options).forEach(o => { if (o.value === catName) o.remove(); });
+            if (typeof saveState === 'function') saveState(true);
+            if (typeof showToast === 'function') showToast(`Đã xóa nhóm "${catName}"!`);
+        };
+
+        window.editFinanceRecordV105 = (id) => {
+            const rec = (appState.financeRecords || []).find(f => f.id === id);
+            if (!rec) return;
+            const newTitle = prompt('Sửa nội dung khoản Thu / Chi:', rec.title || '');
+            if (newTitle === null) return;
+            const newAmtStr = prompt('Sửa số tiền (VNĐ):', String(rec.amount || 0));
+            if (newAmtStr === null) return;
+            const newAmt = typeof parseMoney === 'function' ? parseMoney(newAmtStr) : Number(String(newAmtStr).replace(/[^0-9]/g, ''));
+            if (!newTitle.trim() || !newAmt || newAmt <= 0) {
+                if (typeof showToast === 'function') showToast('Nội dung hoặc số tiền không hợp lệ!', 'error');
+                return;
+            }
+            const newDate = prompt('Sửa ngày (YYYY-MM-DD):', rec.date || '');
+            if (newDate === null) return;
+            rec.title = newTitle.trim();
+            rec.amount = newAmt;
+            if (/^\d{4}-\d{2}-\d{2}$/.test(newDate.trim())) rec.date = newDate.trim();
+            if (typeof saveState === 'function') saveState(true);
+            if (typeof renderFinanceTab === 'function') renderFinanceTab();
+            if (typeof renderProfitChart === 'function') renderProfitChart();
+            if (typeof window.renderPnl3TierReportV92 === 'function') window.renderPnl3TierReportV92();
+            if (typeof showToast === 'function') showToast('Đã cập nhật khoản Thu / Chi!');
+        };
+
+        window.addEventListener('DOMContentLoaded', () => {
+            if (typeof window.openPeriodOrdersModal === 'function' && !window.openPeriodOrdersModal._v105Patched) {
+                const _origOpenPeriod = window.openPeriodOrdersModal;
+                const wrappedOpenPeriod = function(bucketKey, displayLabel) {
+                    _origOpenPeriod.apply(this, arguments);
+                    const tbody = document.getElementById('period-orders-modal-tbody');
+                    if (!tbody || typeof appState === 'undefined') return;
+                    const matchedFin = (appState.financeRecords || []).filter(f => getPeriodBucketKey(f.date, currentReportPeriod) === bucketKey);
+                    let finBox = document.getElementById('period-finance-detail-v105');
+                    const parentTableWrap = tbody.closest('table')?.parentElement;
+                    if (!parentTableWrap) return;
+                    if (!finBox) {
+                        finBox = document.createElement('div');
+                        finBox.id = 'period-finance-detail-v105';
+                        finBox.className = 'mt-4 pt-4 border-t border-slate-200 space-y-2.5';
+                        parentTableWrap.parentElement.appendChild(finBox);
+                    }
+                    const expList = matchedFin.filter(f => f.type === 'EXPENSE');
+                    const incList = matchedFin.filter(f => f.type !== 'EXPENSE');
+                    const totExp = expList.reduce((s, f) => s + (Number(f.amount) || 0), 0);
+                    const totInc = incList.reduce((s, f) => s + (Number(f.amount) || 0), 0);
+                    const fmt = (n) => (typeof formatVND === 'function' ? formatVND(n) : Math.round(n || 0).toLocaleString('vi-VN') + ' ₫');
+
+                    const finRows = matchedFin.map(f => {
+                        const isInc = f.type !== 'EXPENSE';
+                        return `<tr class="border-b border-slate-100 hover:bg-slate-50">
+                            <td class="py-2 px-3 whitespace-nowrap text-slate-600">${typeof formatDate === 'function' ? formatDate(f.date) : f.date}</td>
+                            <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isInc ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}">${isInc ? 'THU KHÁC' : 'CHI PHÍ'}</span></td>
+                            <td class="py-2 px-3 font-semibold text-slate-700">${f.category || '-'}</td>
+                            <td class="py-2 px-3 font-bold text-slate-900">${f.title || '-'}</td>
+                            <td class="py-2 px-3 text-right font-extrabold whitespace-nowrap ${isInc ? 'text-emerald-700' : 'text-rose-600'}">${isInc ? '+' : '-'}${fmt(f.amount)}</td>
+                        </tr>`;
+                    }).join('');
+
+                    finBox.innerHTML = `
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h4 class="font-extrabold text-slate-900 text-xs flex items-center gap-1.5">
+                                <i class="fa-solid fa-wallet text-rose-600"></i>Chi Tiết Khoản Thu & Chi Trong Kỳ (${displayLabel})
+                            </h4>
+                            <div class="flex items-center gap-3 text-[11px] font-extrabold">
+                                <span class="text-emerald-700">Thu khác: +${fmt(totInc)}</span>
+                                <span class="text-rose-600">Tổng chi: -${fmt(totExp)}</span>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
+                                    <tr><th class="py-2 px-3">Ngày</th><th class="py-2 px-3">Loại</th><th class="py-2 px-3">Nhóm</th><th class="py-2 px-3">Nội dung chi tiêu / thu</th><th class="py-2 px-3 text-right">Số tiền</th></tr>
+                                </thead>
+                                <tbody>${finRows || '<tr><td colspan="5" class="py-4 text-center text-slate-400">Không có khoản thu/chi vận hành nào phát sinh trong kỳ này.</td></tr>'}</tbody>
+                            </table>
+                        </div>
+                    `;
+                };
+                wrappedOpenPeriod._v105Patched = true;
+                window.openPeriodOrdersModal = wrappedOpenPeriod;
+            }
+        });
+
         // --- v100: Click mã đơn hàng trong Thẻ Kho để mở ngay chi tiết đơn + Đồng bộ tìm kiếm kho (#inv-search) cho cả SP đã hết hàng ---
         document.addEventListener('click', (e) => {
             const btn = e.target && e.target.closest ? e.target.closest('[data-open-order-from-sc]') : null;
@@ -4328,7 +4436,7 @@
             let opex = 0, otherIncome = 0;
             const excludeKw = /trả nợ|thu nợ|ncc|nạp quỹ|rút quỹ|đầu kỳ/i;
             const serviceKw = /sửa chữa|dịch vụ|cài win|vệ sinh|lắp đặt|bảo trì|tiền công/i;
-            const cashEntries = appState.finance || appState.cashbook || appState.transactions || appState.expenses || [];
+            const cashEntries = appState.financeRecords || appState.finance || appState.cashbook || appState.transactions || appState.expenses || [];
             cashEntries.forEach(t => {
                 if (!matchDate(t.date || t.createdAt)) return;
                 const amt = Number(t.amount || 0);
@@ -13243,7 +13351,8 @@
                                 </div>
                                 <div class="flex items-center gap-2.5 shrink-0">
                                     <span class="font-extrabold ${f.type === 'INCOME' ? 'text-emerald-700' : 'text-rose-600'}">${f.type === 'INCOME' ? '+' : '-'}${formatSensitiveVND(f.amount)}</span>
-                                    <button onclick="deleteFinanceRecord('${f.id}')" class="text-slate-400 hover:text-rose-600"><i class="fa-solid fa-trash"></i></button>
+                                    <button type="button" onclick="editFinanceRecordV105('${f.id}')" title="Sửa khoản Thu/Chi này" class="text-slate-400 hover:text-blue-600"><i class="fa-solid fa-pen-to-square"></i></button>
+                                    <button type="button" onclick="deleteFinanceRecord('${f.id}')" title="Xóa khoản Thu/Chi này" class="text-slate-400 hover:text-rose-600"><i class="fa-solid fa-trash"></i></button>
                                 </div>
                             </div>
                         `;
