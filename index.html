@@ -4031,6 +4031,24 @@
 
 
 
+
+        // --- v99: Đóng modal Thẻ Kho khi bấm nền tối bên ngoài hoặc nhấn phím ESC ---
+        document.addEventListener('click', (e) => {
+            if (e.target && e.target.id === 'modal-stock-card-v92') {
+                e.target.classList.add('hidden');
+                e.target.classList.remove('flex');
+            }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const m = document.getElementById('modal-stock-card-v92');
+                if (m && !m.classList.contains('hidden')) {
+                    m.classList.add('hidden');
+                    m.classList.remove('flex');
+                }
+            }
+        });
+
         // --- v98: Click ảnh hoặc tên SP (kể cả đã hết hàng) để mở Thẻ Kho 2 chiều Nhập - Xuất ---
         document.addEventListener('click', (e) => {
             const target = e.target && e.target.closest ? e.target.closest('[data-stock-card-name]') : null;
@@ -15464,19 +15482,7 @@ QUY TẮC BẮT BUỘC ĐỌC ĐÚNG HÀNG NGANG & CHỐNG TRƯỢT GIÁ:
 </style>
 </head>
 <body>${receiptHtml}
-    <!-- v92: Modal Thẻ Kho & Lịch Sử Vòng Đời Sản Phẩm -->
-    <div id="modal-stock-card-v92" class="app-modal fixed inset-0 z-[110] bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
-        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden text-xs my-auto">
-            <div class="px-5 py-3.5 bg-gradient-to-r from-slate-900 to-blue-950 text-white flex items-center justify-between">
-                <div>
-                    <h3 id="scv92-title" class="font-extrabold text-sm"><i class="fa-solid fa-boxes-stacked text-amber-400 mr-1.5"></i>Thẻ Kho & Vòng Đời Sản Phẩm</h3>
-                    <p id="scv92-subtitle" class="text-[11px] text-slate-300 mt-0.5">Tra cứu nhập từ NCC nào • Đã bán cho những ai • Tình trạng bảo hành</p>
-                </div>
-                <button type="button" onclick="document.getElementById('modal-stock-card-v92')?.classList.add('hidden'); document.getElementById('modal-stock-card-v92')?.classList.remove('flex')" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
-            </div>
-            <div id="scv92-body" class="p-5 space-y-4 max-h-[75vh] overflow-y-auto"></div>
-        </div>
-    </div>
+
 
 </body>
 </html>`);
@@ -20883,6 +20889,21 @@ Dữ liệu hiện tại của App LCL: ${this.buildAppContextSnapshot()}`;
   };
 })();
 </script>
+
+
+    <!-- v92: Modal Thẻ Kho & Lịch Sử Vòng Đời Sản Phẩm -->
+    <div id="modal-stock-card-v92" class="app-modal fixed inset-0 z-[110] bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden text-xs my-auto">
+            <div class="px-5 py-3.5 bg-gradient-to-r from-slate-900 to-blue-950 text-white flex items-center justify-between">
+                <div>
+                    <h3 id="scv92-title" class="font-extrabold text-sm"><i class="fa-solid fa-boxes-stacked text-amber-400 mr-1.5"></i>Thẻ Kho & Vòng Đời Sản Phẩm</h3>
+                    <p id="scv92-subtitle" class="text-[11px] text-slate-300 mt-0.5">Tra cứu nhập từ NCC nào • Đã bán cho những ai • Tình trạng bảo hành</p>
+                </div>
+                <button type="button" onclick="document.getElementById('modal-stock-card-v92')?.classList.add('hidden'); document.getElementById('modal-stock-card-v92')?.classList.remove('flex')" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="scv92-body" class="p-5 space-y-4 max-h-[75vh] overflow-y-auto"></div>
+        </div>
+    </div>
 
 </body>
 </html>
