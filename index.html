@@ -4368,9 +4368,37 @@
             const fmt = (n) => (typeof formatDots === 'function' ? formatDots(Math.round(n || 0)) : (n || 0).toLocaleString('vi-VN')) + ' ₫';
             title.innerHTML = `<i class="fa-solid fa-boxes-stacked text-amber-400 mr-1.5"></i>Thẻ Kho: ${productName}`;
 
-            const inRows = units.map(u => {
+            const inGroupMap = new Map();
+            units.forEach(u => {
                 const supp = (appState.customers || []).find(c => c.id === u.supplierId);
-                return `<tr class="border-b border-slate-100"><td class="py-1.5 px-2 font-semibold">${u.importBatchCode || '-'}</td><td class="py-1.5 px-2">${u.importDate || '-'}</td><td class="py-1.5 px-2">${supp ? supp.name : 'Nhập lẻ'}</td><td class="py-1.5 px-2 text-right font-bold">${fmt(u.importPrice)}</td><td class="py-1.5 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${u.status === 'AVAILABLE' ? 'bg-emerald-100 text-emerald-800' : (u.status === 'SOLD' ? 'bg-slate-200 text-slate-700' : 'bg-amber-100 text-amber-800')}">${u.status === 'AVAILABLE' ? 'Sẵn bán' : (u.status === 'SOLD' ? 'Đã bán' : u.status)}</span></td></tr>`;
+                const suppName = supp ? supp.name : 'Nhập lẻ';
+                const batch = u.importBatchCode || '-';
+                const impDate = u.importDate || '-';
+                const price = Number(u.importPrice) || 0;
+                const gKey = `${batch}__${impDate}__${u.supplierId || 'LE'}__${price}`;
+                if (!inGroupMap.has(gKey)) {
+                    inGroupMap.set(gKey, { batch, impDate, suppName, price, total: 0, avail: 0, sold: 0, other: 0 });
+                }
+                const g = inGroupMap.get(gKey);
+                g.total++;
+                if (u.status === 'AVAILABLE') g.avail++;
+                else if (u.status === 'SOLD') g.sold++;
+                else g.other++;
+            });
+            const inRows = Array.from(inGroupMap.values()).map(g => {
+                let statusHtml = '';
+                if (g.avail === g.total) {
+                    statusHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Sẵn bán (${g.avail})</span>`;
+                } else if (g.sold === g.total) {
+                    statusHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">Đã bán (${g.sold})</span>`;
+                } else {
+                    const parts = [];
+                    if (g.avail > 0) parts.push(`<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Sẵn: ${g.avail}</span>`);
+                    if (g.sold > 0) parts.push(`<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">Bán: ${g.sold}</span>`);
+                    if (g.other > 0) parts.push(`<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Khác: ${g.other}</span>`);
+                    statusHtml = `<div class="flex flex-wrap justify-center gap-1">${parts.join('')}</div>`;
+                }
+                return `<tr class="border-b border-slate-100"><td class="py-1.5 px-2 font-semibold">${g.batch}</td><td class="py-1.5 px-2">${g.impDate}</td><td class="py-1.5 px-2">${g.suppName}</td><td class="py-1.5 px-2 text-center font-extrabold text-slate-900">${g.total}</td><td class="py-1.5 px-2 text-right font-bold">${fmt(g.price)}</td><td class="py-1.5 px-2 text-center">${statusHtml}</td></tr>`;
             }).join('');
 
             const outRows = [];
@@ -4388,14 +4416,14 @@
                     <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200"><div class="text-[10px] font-bold text-amber-700">Đã xuất bán</div><div class="text-base font-black text-amber-700">${units.filter(u => u.status === 'SOLD').length} SP</div></div>
                 </div>
                 <div>
-                    <div class="font-extrabold text-slate-800 mb-1.5"><i class="fa-solid fa-arrow-down-to-bracket text-blue-600 mr-1"></i>Lịch sử nhập hàng (Nhập từ NCC nào)</div>
+                    <div class="font-extrabold text-slate-800 mb-1.5"><i class="fa-solid fa-arrow-down-to-bracket text-blue-600 mr-1"></i>Lịch sử nhập hàng</div>
                     <table class="w-full text-left border-collapse text-[11px] bg-white border border-slate-200 rounded-xl overflow-hidden">
-                        <thead class="bg-slate-50 font-bold text-slate-500"><tr><th class="py-1.5 px-2">Mã PN</th><th class="py-1.5 px-2">Ngày nhập</th><th class="py-1.5 px-2">Nhà cung cấp</th><th class="py-1.5 px-2 text-right">Giá nhập</th><th class="py-1.5 px-2 text-center">Trạng thái</th></tr></thead>
-                        <tbody>${inRows || '<tr><td colspan="5" class="py-3 text-center text-slate-400">Chưa có dữ liệu nhập</td></tr>'}</tbody>
+                        <thead class="bg-slate-50 font-bold text-slate-500"><tr><th class="py-1.5 px-2">Mã PN</th><th class="py-1.5 px-2">Ngày nhập</th><th class="py-1.5 px-2">Nhà cung cấp</th><th class="py-1.5 px-2 text-center">SL</th><th class="py-1.5 px-2 text-right">Giá nhập</th><th class="py-1.5 px-2 text-center">Trạng thái</th></tr></thead>
+                        <tbody>${inRows || '<tr><td colspan="6" class="py-3 text-center text-slate-400">Chưa có dữ liệu nhập</td></tr>'}</tbody>
                     </table>
                 </div>
                 <div>
-                    <div class="font-extrabold text-slate-800 mb-1.5"><i class="fa-solid fa-arrow-up-from-bracket text-emerald-600 mr-1"></i>Lịch sử xuất bán (Đã bán cho những ai)</div>
+                    <div class="font-extrabold text-slate-800 mb-1.5"><i class="fa-solid fa-arrow-up-from-bracket text-emerald-600 mr-1"></i>Lịch sử xuất bán</div>
                     <table class="w-full text-left border-collapse text-[11px] bg-white border border-slate-200 rounded-xl overflow-hidden">
                         <thead class="bg-slate-50 font-bold text-slate-500"><tr><th class="py-1.5 px-2">Mã đơn</th><th class="py-1.5 px-2">Ngày bán</th><th class="py-1.5 px-2">Khách hàng</th><th class="py-1.5 px-2 text-center">SL</th><th class="py-1.5 px-2 text-right">Giá bán</th></tr></thead>
                         <tbody>${outRows.join('') || '<tr><td colspan="5" class="py-3 text-center text-slate-400">Chưa có đơn bán sản phẩm này</td></tr>'}</tbody>
