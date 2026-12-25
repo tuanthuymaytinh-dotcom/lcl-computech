@@ -4080,64 +4080,6 @@
             if (typeof showToast === 'function') showToast('Đã cập nhật khoản Thu / Chi!');
         };
 
-        window.addEventListener('DOMContentLoaded', () => {
-            if (typeof window.openPeriodOrdersModal === 'function' && !window.openPeriodOrdersModal._v105Patched) {
-                const _origOpenPeriod = window.openPeriodOrdersModal;
-                const wrappedOpenPeriod = function(bucketKey, displayLabel) {
-                    _origOpenPeriod.apply(this, arguments);
-                    const tbody = document.getElementById('period-orders-modal-tbody');
-                    if (!tbody || typeof appState === 'undefined') return;
-                    const matchedFin = (appState.financeRecords || []).filter(f => getPeriodBucketKey(f.date, currentReportPeriod) === bucketKey);
-                    let finBox = document.getElementById('period-finance-detail-v105');
-                    const parentTableWrap = tbody.closest('table')?.parentElement;
-                    if (!parentTableWrap) return;
-                    if (!finBox) {
-                        finBox = document.createElement('div');
-                        finBox.id = 'period-finance-detail-v105';
-                        finBox.className = 'mt-4 pt-4 border-t border-slate-200 space-y-2.5';
-                        parentTableWrap.parentElement.appendChild(finBox);
-                    }
-                    const expList = matchedFin.filter(f => f.type === 'EXPENSE');
-                    const incList = matchedFin.filter(f => f.type !== 'EXPENSE');
-                    const totExp = expList.reduce((s, f) => s + (Number(f.amount) || 0), 0);
-                    const totInc = incList.reduce((s, f) => s + (Number(f.amount) || 0), 0);
-                    const fmt = (n) => (typeof formatVND === 'function' ? formatVND(n) : Math.round(n || 0).toLocaleString('vi-VN') + ' ₫');
-
-                    const finRows = matchedFin.map(f => {
-                        const isInc = f.type !== 'EXPENSE';
-                        return `<tr class="border-b border-slate-100 hover:bg-slate-50">
-                            <td class="py-2 px-3 whitespace-nowrap text-slate-600">${typeof formatDate === 'function' ? formatDate(f.date) : f.date}</td>
-                            <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isInc ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}">${isInc ? 'THU KHÁC' : 'CHI PHÍ'}</span></td>
-                            <td class="py-2 px-3 font-semibold text-slate-700">${f.category || '-'}</td>
-                            <td class="py-2 px-3 font-bold text-slate-900">${f.title || '-'}</td>
-                            <td class="py-2 px-3 text-right font-extrabold whitespace-nowrap ${isInc ? 'text-emerald-700' : 'text-rose-600'}">${isInc ? '+' : '-'}${fmt(f.amount)}</td>
-                        </tr>`;
-                    }).join('');
-
-                    finBox.innerHTML = `
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <h4 class="font-extrabold text-slate-900 text-xs flex items-center gap-1.5">
-                                <i class="fa-solid fa-wallet text-rose-600"></i>Chi Tiết Khoản Thu & Chi Trong Kỳ (${displayLabel})
-                            </h4>
-                            <div class="flex items-center gap-3 text-[11px] font-extrabold">
-                                <span class="text-emerald-700">Thu khác: +${fmt(totInc)}</span>
-                                <span class="text-rose-600">Tổng chi: -${fmt(totExp)}</span>
-                            </div>
-                        </div>
-                        <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                            <table class="w-full text-left border-collapse text-xs">
-                                <thead class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500">
-                                    <tr><th class="py-2 px-3">Ngày</th><th class="py-2 px-3">Loại</th><th class="py-2 px-3">Nhóm</th><th class="py-2 px-3">Nội dung chi tiêu / thu</th><th class="py-2 px-3 text-right">Số tiền</th></tr>
-                                </thead>
-                                <tbody>${finRows || '<tr><td colspan="5" class="py-4 text-center text-slate-400">Không có khoản thu/chi vận hành nào phát sinh trong kỳ này.</td></tr>'}</tbody>
-                            </table>
-                        </div>
-                    `;
-                };
-                wrappedOpenPeriod._v105Patched = true;
-                window.openPeriodOrdersModal = wrappedOpenPeriod;
-            }
-        });
 
         // --- v100: Click mã đơn hàng trong Thẻ Kho để mở ngay chi tiết đơn + Đồng bộ tìm kiếm kho (#inv-search) cho cả SP đã hết hàng ---
         document.addEventListener('click', (e) => {
@@ -13581,7 +13523,7 @@
             const periodNames = { DAY: 'Ngày', WEEK: 'Tuần', MONTH: 'Tháng', YEAR: 'Năm' };
             const pName = periodNames[currentReportPeriod] || 'Kỳ';
 
-            document.getElementById('period-orders-modal-title').textContent = `Chi Tiết ${matchedOrders.length} Đơn Xuất Bán — ${pName} ${displayLabel}`;
+            document.getElementById('period-orders-modal-title').textContent = `Chi Tiết Tài Chính & Đơn Hàng — ${pName} ${displayLabel}`;
 
             const totalRev = matchedOrders.reduce((s, o) => s + (Number(o.total) || 0), 0);
             const totalPaid = matchedOrders.reduce((s, o) => s + (Number(o.paidAmount) || 0), 0);
@@ -13640,6 +13582,7 @@
                             <div class="font-extrabold text-red-600">${formatVND(o.total)}</div>
                             <div class="text-[10px] ${debt > 0 ? 'text-rose-600 font-bold' : 'text-emerald-600'}">${debt > 0 ? 'Nợ: ' + formatVND(debt) : 'Đã thu đủ'}</div>
                         </td>
+                        <td class="py-2.5 px-3 text-right font-semibold text-slate-600 whitespace-nowrap">${formatSensitiveVND(orderCost)}</td>
                         <td class="py-2.5 px-3 text-right font-extrabold whitespace-nowrap ${profit >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${formatSensitiveVND(profit)}</td>
                         <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
                             <button onclick="openOrderDetailModal('${o.id}')" class="px-2 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px]">NCC</button>
@@ -13687,27 +13630,153 @@
                 </div>
             `;
 
-            document.getElementById('period-orders-modal-body').innerHTML = (matchedOrders.length === 0 && matchedReturns.length === 0)
-                ? `<div class="py-8 text-center text-slate-400">Không có đơn xuất bán hàng hoặc phiếu hoàn trả nào trong mốc thời gian này.</div>`
-                : `
-                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                        <table class="w-full text-left border-collapse text-xs">
-                            <thead class="bg-slate-100 text-[10px] uppercase text-slate-600">
-                                <tr>
-                                    <th class="py-2 px-3 w-9 text-center">STT</th>
-                                    <th class="py-2 px-3">Mã Đơn / Ngày</th>
-                                    <th class="py-2 px-3">Khách Hàng</th>
-                                    <th class="py-2 px-3">Sản Phẩm Đã Bán & Giá Từng Món</th>
-                                    <th class="py-2 px-3 text-right">Tổng Tiền Đơn</th>
-                                    <th class="py-2 px-3 text-right">Lãi Gộp</th>
-                                    <th class="py-2 px-3 text-right">Thao Tác</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-100">${rowsHtml}</tbody>
-                        </table>
-                    </div>
-                    ${returnsBlockHtml}
+            const matchedFin = (appState.financeRecords || []).filter(f => getPeriodBucketKey(f.date, currentReportPeriod) === bucketKey);
+            const incomeRecs = matchedFin.filter(f => f.type !== 'EXPENSE');
+            const expenseRecs = matchedFin.filter(f => f.type === 'EXPENSE');
+            const totalOtherIncome = incomeRecs.reduce((s, f) => s + (Number(f.amount) || 0), 0);
+            const totalExpense = expenseRecs.reduce((s, f) => s + (Number(f.amount) || 0), 0);
+            const netProfitPeriod = totalProfit + totalOtherIncome - totalExpense;
+
+            document.getElementById('period-orders-modal-subtitle').innerHTML =
+                `Doanh thu: <strong class="text-blue-700">${formatVND(totalRev)}</strong> • Lãi gộp: <strong class="text-emerald-700">${formatSensitiveVND(totalProfit)}</strong> • Thu khác: <strong class="text-teal-700">+${formatVND(totalOtherIncome)}</strong> • Chi phí: <strong class="text-rose-600">-${formatVND(totalExpense)}</strong> • Lãi ròng: <strong class="${netProfitPeriod >= 0 ? 'text-indigo-700' : 'text-rose-700'}">${formatSensitiveVND(netProfitPeriod)}</strong>`;
+
+            const renderFinTableRows = (list, isInc) => list.map((f, i) => {
+                const fundLbl = f.fundAccount === 'MB_BANK' ? 'MB Bank' : (f.fundAccount === 'OTHER_BANK' ? 'NH Khác' : 'Tiền mặt');
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2 px-3 text-center font-bold text-slate-400">${i + 1}</td>
+                        <td class="py-2 px-3 whitespace-nowrap text-slate-600">${formatDate(f.date)}</td>
+                        <td class="py-2 px-3 font-semibold text-slate-700">${f.category || 'Khác'}</td>
+                        <td class="py-2 px-3 font-bold text-slate-900">${f.title || '-'} <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-semibold">${fundLbl}</span></td>
+                        <td class="py-2 px-3 text-right font-extrabold whitespace-nowrap ${isInc ? 'text-emerald-700' : 'text-rose-600'}">${isInc ? '+' : '-'}${formatVND(f.amount)}</td>
+                    </tr>
                 `;
+            }).join('');
+
+            const summaryStripHtml = `
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div class="p-3 rounded-xl bg-blue-50/70 border border-blue-200">
+                        <div class="text-[10px] font-bold uppercase text-blue-700">1. Bán hàng (${matchedOrders.length} đơn)</div>
+                        <div class="text-sm font-black text-slate-900 mt-0.5">${formatVND(totalRev)}</div>
+                        <div class="text-[10px] text-emerald-700 font-bold">Lãi gộp: ${formatSensitiveVND(totalProfit)}</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-teal-50/70 border border-teal-200">
+                        <div class="text-[10px] font-bold uppercase text-teal-700">2. Thu khác (${incomeRecs.length} phiếu)</div>
+                        <div class="text-sm font-black text-teal-700 mt-0.5">+${formatVND(totalOtherIncome)}</div>
+                        <div class="text-[10px] text-slate-500">Dịch vụ, hoàn phí...</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-rose-50/70 border border-rose-200">
+                        <div class="text-[10px] font-bold uppercase text-rose-700">3. Chi phí (${expenseRecs.length} khoản)</div>
+                        <div class="text-sm font-black text-rose-600 mt-0.5">-${formatVND(totalExpense)}</div>
+                        <div class="text-[10px] text-slate-500">Xăng xe, lãi NH, ship...</div>
+                    </div>
+                    <div class="p-3 rounded-xl ${netProfitPeriod >= 0 ? 'bg-slate-900 text-white border border-slate-800' : 'bg-rose-950 text-white border border-rose-900'}">
+                        <div class="text-[10px] font-bold uppercase text-slate-300">Lãi / Lỗ Ròng Cuối Kỳ</div>
+                        <div class="text-sm font-black mt-0.5 ${netProfitPeriod >= 0 ? 'text-emerald-400' : 'text-rose-300'}">${formatSensitiveVND(netProfitPeriod)}</div>
+                        <div class="text-[10px] text-slate-400">Lãi gộp + Thu khác − Chi</div>
+                    </div>
+                </div>
+            `;
+
+            const ordersSectionHtml = `
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h4 class="font-extrabold text-slate-900 text-xs flex items-center gap-1.5">
+                            <span class="w-5 h-5 rounded-md bg-blue-600 text-white inline-flex items-center justify-center text-[10px] font-black">1</span>
+                            Đơn Xuất Bán & Lợi Nhuận Gộp (${matchedOrders.length} đơn)
+                        </h4>
+                        <span class="text-[11px] font-extrabold text-emerald-700">Tổng lãi gộp: ${formatSensitiveVND(totalProfit)}</span>
+                    </div>
+                    ${matchedOrders.length === 0
+                        ? `<div class="py-4 px-3 rounded-xl border border-dashed border-slate-200 text-center text-slate-400">Không có đơn xuất bán nào phát sinh trong kỳ này.</div>`
+                        : `<div class="overflow-x-auto border border-slate-200 rounded-xl">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead class="bg-slate-100 text-[10px] uppercase text-slate-600">
+                                    <tr>
+                                        <th class="py-2 px-3 w-9 text-center">STT</th>
+                                        <th class="py-2 px-3">Mã Đơn / Ngày</th>
+                                        <th class="py-2 px-3">Khách Hàng</th>
+                                        <th class="py-2 px-3">Sản Phẩm Đã Bán & Giá Từng Món</th>
+                                        <th class="py-2 px-3 text-right">Doanh Thu</th>
+                                        <th class="py-2 px-3 text-right">Giá Vốn</th>
+                                        <th class="py-2 px-3 text-right">Lãi Gộp</th>
+                                        <th class="py-2 px-3 text-right">Thao Tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">${rowsHtml}</tbody>
+                            </table>
+                        </div>`
+                    }
+                    ${returnsBlockHtml}
+                </div>
+            `;
+
+            const incomeSectionHtml = `
+                <div class="space-y-2 pt-2 border-t border-slate-100">
+                    <div class="flex items-center justify-between">
+                        <h4 class="font-extrabold text-teal-900 text-xs flex items-center gap-1.5">
+                            <span class="w-5 h-5 rounded-md bg-teal-600 text-white inline-flex items-center justify-center text-[10px] font-black">2</span>
+                            Chi Tiết Các Khoản Thu Khác (${incomeRecs.length} khoản)
+                        </h4>
+                        <span class="text-[11px] font-extrabold text-teal-700">Tổng thu khác: +${formatVND(totalOtherIncome)}</span>
+                    </div>
+                    ${incomeRecs.length === 0
+                        ? `<div class="py-3.5 px-3 rounded-xl border border-dashed border-slate-200 text-center text-slate-400">Không có khoản thu dịch vụ / thu khác nào trong kỳ này.</div>`
+                        : `<div class="overflow-x-auto border border-teal-200 rounded-xl">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead class="bg-teal-50 text-[10px] uppercase text-teal-900">
+                                    <tr>
+                                        <th class="py-2 px-3 w-9 text-center">STT</th>
+                                        <th class="py-2 px-3">Ngày</th>
+                                        <th class="py-2 px-3">Nhóm Dịch Vụ / Thu</th>
+                                        <th class="py-2 px-3">Nội Dung Khoản Thu</th>
+                                        <th class="py-2 px-3 text-right">Số Tiền</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-teal-100">${renderFinTableRows(incomeRecs, true)}</tbody>
+                            </table>
+                        </div>`
+                    }
+                </div>
+            `;
+
+            const expenseSectionHtml = `
+                <div class="space-y-2 pt-2 border-t border-slate-100">
+                    <div class="flex items-center justify-between">
+                        <h4 class="font-extrabold text-rose-900 text-xs flex items-center gap-1.5">
+                            <span class="w-5 h-5 rounded-md bg-rose-600 text-white inline-flex items-center justify-center text-[10px] font-black">3</span>
+                            Chi Tiết Toàn Bộ Các Khoản Chi Trong Kỳ (${expenseRecs.length} khoản)
+                        </h4>
+                        <span class="text-[11px] font-extrabold text-rose-600">Tổng chi phí: -${formatVND(totalExpense)}</span>
+                    </div>
+                    ${expenseRecs.length === 0
+                        ? `<div class="py-3.5 px-3 rounded-xl border border-dashed border-slate-200 text-center text-slate-400">Không có khoản chi tiêu vận hành nào phát sinh trong kỳ này.</div>`
+                        : `<div class="overflow-x-auto border border-rose-200 rounded-xl">
+                            <table class="w-full text-left border-collapse text-xs">
+                                <thead class="bg-rose-50 text-[10px] uppercase text-rose-900">
+                                    <tr>
+                                        <th class="py-2 px-3 w-9 text-center">STT</th>
+                                        <th class="py-2 px-3">Ngày</th>
+                                        <th class="py-2 px-3">Nhóm Chi Phí</th>
+                                        <th class="py-2 px-3">Nội Dung Chi Tiêu (Xăng xe, lãi NH, ship...)</th>
+                                        <th class="py-2 px-3 text-right">Số Tiền</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-rose-100">${renderFinTableRows(expenseRecs, false)}</tbody>
+                            </table>
+                        </div>`
+                    }
+                </div>
+            `;
+
+            document.getElementById('period-orders-modal-body').innerHTML = `
+                <div class="space-y-4">
+                    ${summaryStripHtml}
+                    ${ordersSectionHtml}
+                    ${incomeSectionHtml}
+                    ${expenseSectionHtml}
+                </div>
+            `;
 
             openModal('modal-period-orders');
         }
