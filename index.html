@@ -833,6 +833,17 @@
                         <h1 class="text-lg sm:text-xl font-extrabold text-slate-900">Bán Hàng & Lịch Sử Phiếu Xuất</h1>
                         <p class="text-xs text-slate-500">Tự động ưu tiên xuất sản phẩm nhập trước • Click thẳng vào tên sản phẩm để đưa vào giỏ xuất bán</p>
                     </div>
+                    <!-- v95: Thanh trạng thái đang chỉnh sửa đơn hàng cũ -->
+                    <div id="sales-edit-banner" class="hidden p-3.5 rounded-2xl bg-amber-50 border-2 border-amber-400 flex flex-wrap items-center justify-between gap-2 text-xs shadow-2xs">
+                        <div class="font-extrabold text-amber-950 flex items-center gap-2">
+                            <i class="fa-solid fa-pen-to-square text-amber-600 text-sm"></i>
+                            <span>Đang chỉnh sửa đơn hàng: <span id="sales-edit-order-id" class="px-2 py-0.5 rounded-lg bg-amber-200 text-amber-950 font-black"></span></span>
+                            <span class="font-normal text-amber-800 hidden sm:inline">— Bấm "Lưu Cập Nhật Đơn Hàng" để ghi đè & tự đối chiếu kho.</span>
+                        </div>
+                        <button type="button" onclick="cancelEditOrderInSalesTabV95()" class="px-3 py-1.5 rounded-xl bg-white border border-amber-400 hover:bg-amber-100 text-amber-900 font-extrabold">
+                            <i class="fa-solid fa-xmark mr-1"></i>Hủy sửa (Giữ nguyên đơn cũ)
+                        </button>
+                    </div>
 
                     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
                         <!-- Left: Available Stock -->
@@ -847,9 +858,14 @@
 
                         <!-- Right: Checkout Cart -->
                         <div class="lg:col-span-7 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
-                            <div class="flex items-center justify-between">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
                                 <h2 class="font-extrabold text-slate-900 text-sm">2. Lập Phiếu Xuất Kho Kiêm Bảo Hành</h2>
-                                <button onclick="openCustomerModal()" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[11px]">+ Khách Hàng Mới</button>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" onclick="openAddServiceLineModalV95()" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-bold text-[11px]">
+                                        <i class="fa-solid fa-wrench mr-1"></i>+ Dịch Vụ / Công Thợ
+                                    </button>
+                                    <button type="button" onclick="openCustomerModal()" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[11px]">+ Khách Hàng Mới</button>
+                                </div>
                             </div>
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -2601,7 +2617,12 @@
                             <input id="build-pc-name" type="text" value="Bộ PC Đồ Họa / Gaming LCL Custom" class="w-full px-3 py-1.5 rounded-xl border border-slate-200 font-bold">
                         </div>
                         <div>
-                            <label class="block font-bold text-slate-700 mb-1">Khách hàng (Gợi ý sẵn)</label>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block font-bold text-slate-700">Khách hàng (Gợi ý sẵn)</label>
+                                <button type="button" onclick="openCustomerModal()" class="text-[10px] font-extrabold text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded-lg border border-blue-200">
+                                    + Thêm KH mới
+                                </button>
+                            </div>
                             <select id="build-pc-customer" class="w-full px-3 py-1.5 rounded-xl border border-slate-200 bg-white"></select>
                         </div>
                     </div>
@@ -2609,7 +2630,14 @@
                     <div id="build-pc-cart-list" class="space-y-2 max-h-[280px] overflow-y-auto"></div>
 
                     <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2">
-                        <div class="font-extrabold text-indigo-950 text-[11px]"><i class="fa-solid fa-layer-group text-indigo-600 mr-1"></i>Hình thức hiển thị trên Phiếu Xuất Kho & Báo Giá:</div>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="font-extrabold text-indigo-950 text-[11px]"><i class="fa-solid fa-layer-group text-indigo-600 mr-1"></i>Hình thức hiển thị trên Phiếu Xuất Kho & Báo Giá:</div>
+                            <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 bg-white px-2.5 py-1 rounded-lg border border-indigo-200 cursor-pointer">
+                                <input id="bpc-show-condition-toggle" type="checkbox" checked class="accent-indigo-600">
+                                <span>Hiển thị cột Tình trạng</span>
+                            </label>
+                        </div>
+                        <input id="bpc-quote-custom-note" type="text" placeholder="Ghi chú cuối báo giá (VD: Báo giá có hiệu lực 03 ngày; mới/cũ ghi rõ theo từng dòng...)" class="w-full px-2.5 py-1.5 rounded-lg border border-indigo-200 bg-white text-[11px]">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                             <label class="flex items-start gap-2 p-2 rounded-lg bg-white border border-indigo-300 cursor-pointer">
                                 <input type="radio" name="bpc-display-mode" value="COMBO" checked class="mt-0.5 accent-indigo-600">
@@ -3999,6 +4027,89 @@
 
 
 
+
+
+        // --- v95: Sửa đơn hàng trên tab Bán Hàng + Dịch vụ/Công thợ + Toggle cột Tình trạng ---
+        window._editingOrderIdV95 = null;
+
+        window.openAddServiceLineModalV95 = () => {
+            const name = prompt('Nhập tên dịch vụ / công thợ (VD: Đổ mực máy in, Công thay trống/gạt, Cài Win...):', 'Đổ mực máy in laser');
+            if (!name || !name.trim()) return;
+            const rawPrice = prompt('Nhập số tiền dịch vụ / công thợ (₫):', '100000');
+            if (rawPrice === null) return;
+            const price = Number(String(rawPrice).replace(/\D/g, '')) || 0;
+            const svcId = 'SVC-' + Date.now();
+            if (typeof salesCart !== 'undefined' && Array.isArray(salesCart)) {
+                salesCart.push({
+                    itemId: svcId,
+                    name: name.trim(),
+                    serial: 'DICH-VU',
+                    price: price,
+                    importPrice: 0,
+                    warrantyMonths: 0,
+                    isService: true,
+                    note: 'Dịch vụ / Công thợ (không trừ kho)'
+                });
+                if (typeof renderSalesCart === 'function') renderSalesCart();
+                if (typeof recalcSalesCartTotals === 'function') recalcSalesCartTotals();
+                if (typeof showToast === 'function') showToast(`Đã thêm dịch vụ "${name.trim()}" vào đơn!`);
+            }
+        };
+
+        window.cancelEditOrderInSalesTabV95 = () => {
+            window._editingOrderIdV95 = null;
+            const banner = document.getElementById('sales-edit-banner');
+            if (banner) banner.classList.add('hidden');
+            const submitBtn = document.querySelector('#tab-sales button[onclick*="submitSaleOrder"]');
+            if (submitBtn) submitBtn.innerHTML = '<i class="fa-solid fa-check-circle mr-1.5"></i> Hoàn Tất Xuất Kho & In Phiếu Bảo Hành';
+            if (typeof salesCart !== 'undefined' && Array.isArray(salesCart)) salesCart.length = 0;
+            if (typeof renderSalesCart === 'function') renderSalesCart();
+            if (typeof recalcSalesCartTotals === 'function') recalcSalesCartTotals();
+            if (typeof showToast === 'function') showToast('Đã hủy sửa đơn hàng (giữ nguyên đơn cũ).');
+        };
+
+        // Chuyển nút Sửa đơn hàng về thẳng tab Bán Hàng thay vì mở popup modal-edit-order
+        if (typeof window.openEditOrderModal === 'function' && !window.openEditOrderModal._v95Patched) {
+            const _origEditOrder = window.openEditOrderModal;
+            const wrappedEdit = function(orderId) {
+                const o = (typeof appState !== 'undefined' && appState.orders) ? appState.orders.find(x => x.id === orderId) : null;
+                if (!o) return _origEditOrder(orderId);
+                window._editingOrderIdV95 = o.id;
+                if (typeof switchTab === 'function') switchTab('sales');
+                const banner = document.getElementById('sales-edit-banner');
+                const idEl = document.getElementById('sales-edit-order-id');
+                if (banner && idEl) {
+                    idEl.textContent = o.id;
+                    banner.classList.remove('hidden');
+                }
+                const custSel = document.getElementById('sale-customer-select');
+                const custSearch = document.getElementById('sale-customer-search');
+                if (custSel && o.customerId) {
+                    custSel.value = o.customerId;
+                    const c = (appState.customers || []).find(x => x.id === o.customerId);
+                    if (custSearch && c) custSearch.value = c.name || '';
+                }
+                const dateEl = document.getElementById('sale-date-input');
+                if (dateEl && o.date) dateEl.value = o.date;
+                const discEl = document.getElementById('sale-discount-input');
+                if (discEl && typeof formatDots === 'function') discEl.value = formatDots(o.discount || 0);
+                const paidEl = document.getElementById('sale-paid-input');
+                if (paidEl && typeof formatDots === 'function') paidEl.value = formatDots(o.paidAmount || 0);
+                const noteEl = document.getElementById('sale-note-input');
+                if (noteEl) noteEl.value = o.note || '';
+                if (typeof salesCart !== 'undefined' && Array.isArray(salesCart)) {
+                    salesCart.length = 0;
+                    (o.items || []).forEach(oi => salesCart.push({ ...oi }));
+                    if (typeof renderSalesCart === 'function') renderSalesCart();
+                    if (typeof recalcSalesCartTotals === 'function') recalcSalesCartTotals();
+                }
+                const submitBtn = document.querySelector('#tab-sales button[onclick*="submitSaleOrder"]');
+                if (submitBtn) submitBtn.innerHTML = '<i class="fa-solid fa-floppy-disk mr-1.5"></i> Lưu Cập Nhật Đơn Hàng (' + o.id + ')';
+                if (typeof showToast === 'function') showToast(`Đã nạp đơn ${o.id} lên màn hình Bán Hàng để chỉnh sửa.`);
+            };
+            wrappedEdit._v95Patched = true;
+            window.openEditOrderModal = wrappedEdit;
+        }
 
         // --- v94: Click mở Thẻ kho cho mọi SP (kể cả Đã bán hết) + Ưu tiên tìm chữ cái đầu ---
         (function initV94Enhancements() {
@@ -9719,7 +9830,7 @@
                 isNew,
                 price: Number(it.sellPrice) || 0,
                 warrantyMonths: isNew ? 24 : 6,
-                note: isNew ? 'Hàng mới chính hãng' : 'Hàng cũ nguyên bản'
+                note: isNew ? 'Mới 100%' : (it.condition || 'Like New / Cũ')
             });
             renderBuildPcInventoryList();
             renderBuildPcCart();
