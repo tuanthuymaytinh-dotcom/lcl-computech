@@ -779,7 +779,7 @@
                         </div>
 
                         <!-- Thanh chuyển chế độ xem Kho Hàng (Dạng Thẻ Trực Quan / Dạng Bảng) -->
-                        <div class="flex items-center justify-between gap-2 pt-1">
+                        <div class="sticky top-0 z-20 bg-white/95 backdrop-blur-xs border-b border-slate-200 py-2 -mx-1 px-1 flex items-center justify-between gap-2">
                             <div id="inv-filter-count-label" class="text-[11px] font-bold text-slate-500">Hiển thị danh sách sản phẩm trong kho</div>
                             <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-[11px] font-bold">
                                 <button type="button" id="btn-inv-view-cards" onclick="setInventoryViewMode('CARDS')" class="px-2.5 py-1 rounded-lg text-slate-600 hover:bg-white">
@@ -2510,7 +2510,6 @@
                     <div class="lg:col-span-5 p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-2.5">
                         <div class="font-extrabold text-blue-950 flex items-center justify-between">
                             <span><i class="fa-solid fa-magnifying-glass text-blue-600 mr-1.5"></i>Tìm & Thêm SP Từ Kho</span>
-                            <span class="text-[10px] font-semibold text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full">Lọc tức thì</span>
                         </div>
                         <input id="edit-order-stock-search" type="text" oninput="filterEditOrderStockSelectV89()" placeholder="Gõ tên sản phẩm hoặc mã để lọc nhanh..." class="w-full px-3 py-2 rounded-xl border border-blue-300 bg-white font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-400">
                         <div class="space-y-2">
@@ -3999,6 +3998,43 @@
 
 
 
+
+
+        // --- v94: Click mở Thẻ kho cho mọi SP (kể cả Đã bán hết) + Ưu tiên tìm chữ cái đầu ---
+        (function initV94Enhancements() {
+            // Mục #2: Cho phép click vào dòng/thẻ SP bất kỳ trong Kho hàng (kể cả Đã bán hết) để mở Thẻ Kho
+            const attachStockCardClicks = () => {
+                if (typeof window.openStockCardModalV92 !== 'function') return;
+                document.querySelectorAll('#inventory-tbody tr, #inventory-cards-grid > div').forEach(el => {
+                    if (el.dataset.v94Bound) return;
+                    el.dataset.v94Bound = '1';
+                    el.style.cursor = 'pointer';
+                    el.addEventListener('click', (e) => {
+                        if (e.target.closest('button, a, input, select, textarea, label')) return;
+                        const nameEl = el.querySelector('.font-extrabold, .font-bold, h3, h4, td:nth-child(2)');
+                        const rawName = (nameEl?.innerText || '').split('\n')[0].trim();
+                        if (rawName && rawName.length > 1) {
+                            window.openStockCardModalV92(rawName);
+                        }
+                    });
+                });
+            };
+            const obs = new MutationObserver(attachStockCardClicks);
+            if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+            setTimeout(attachStockCardClicks, 300);
+
+            // Mục #5: Hàm sắp xếp ưu tiên từ khóa bắt đầu ở đầu chuỗi (dùng cho tìm kiếm SP)
+            window.v94RankByPrefix = (items, query, getName) => {
+                const q = (query || '').trim().toLowerCase();
+                if (!q) return items;
+                return [...items].sort((a, b) => {
+                    const na = (getName(a) || '').toLowerCase();
+                    const nb = (getName(b) || '').toLowerCase();
+                    const score = (n) => n.startsWith(q) ? 0 : (n.includes(' ' + q) ? 1 : 2);
+                    return score(na) - score(nb);
+                });
+            };
+        })();
 
         // --- v93: Giữ con trỏ khi sửa giá + Ưu tiên tìm chữ đầu + Click cả dòng NCC ---
         (function initV93Enhancements() {
@@ -15453,36 +15489,16 @@ QUY TẮC BẮT BUỘC ĐỌC ĐÚNG HÀNG NGANG & CHỐNG TRƯỢT GIÁ:
                                 <td class="border border-slate-400 py-1.5 px-2 text-right whitespace-nowrap">-${formatDots(discountVal)}</td>
                                 <td class="border border-slate-400 py-1.5 px-2"></td>
                             </tr>` : ''}
-                            <tr class="bg-slate-50">
-                                <td colspan="4" class="border border-slate-400 py-1.5 px-2 text-right font-extrabold text-slate-900">Khách cần thanh toán:</td>
-                                <td class="border border-slate-400 py-1.5 px-2 text-right font-extrabold text-red-700 whitespace-nowrap">${formatDots(o.total || 0)}</td>
-                                <td class="border border-slate-400 py-1.5 px-2"></td>
-                            </tr>
                             <tr>
-                                <td colspan="4" class="border border-slate-400 py-1.5 px-2 text-right font-semibold">Khách đã thanh toán:</td>
+                                <td colspan="4" class="border border-slate-400 py-1.5 px-2 text-right font-semibold">Đã thanh toán:</td>
                                 <td class="border border-slate-400 py-1.5 px-2 text-right font-bold text-emerald-700 whitespace-nowrap">${formatDots(o.paidAmount || 0)}</td>
                                 <td class="border border-slate-400 py-1.5 px-2"></td>
                             </tr>
                             <tr>
-                                <td colspan="4" class="border border-slate-400 py-1.5 px-2 text-right font-extrabold">Còn nợ lại trên phiếu này:</td>
+                                <td colspan="4" class="border border-slate-400 py-1.5 px-2 text-right font-extrabold">Còn lại:</td>
                                 <td class="border border-slate-400 py-1.5 px-2 text-right font-extrabold ${debt > 0 ? 'text-rose-700' : 'text-emerald-700'} whitespace-nowrap">${formatDots(debt)}</td>
                                 <td class="border border-slate-400 py-1.5 px-2"></td>
                             </tr>
-                            <tr class="font-extrabold text-sm">
-                                <td colspan="4" class="border border-slate-400 py-2 px-2 text-center">Tổng:</td>
-                                <td class="border border-slate-400 py-2 px-2 text-right whitespace-nowrap">${formatDots(o.total)}</td>
-                                <td class="border border-slate-400 py-2 px-2"></td>
-                            </tr>
-                            ${debt > 0 ? `<tr>
-                                <td colspan="4" class="border border-slate-400 py-1.5 px-2 text-right font-semibold">Khách đã thanh toán:</td>
-                                <td class="border border-slate-400 py-1.5 px-2 text-right font-bold text-emerald-700 whitespace-nowrap">${formatDots(o.paidAmount)}</td>
-                                <td class="border border-slate-400 py-1.5 px-2"></td>
-                            </tr>
-                            <tr>
-                                <td colspan="4" class="border border-slate-400 py-1.5 px-2 text-right font-semibold">Còn nợ lại:</td>
-                                <td class="border border-slate-400 py-1.5 px-2 text-right font-bold text-rose-600 whitespace-nowrap">${formatDots(debt)}</td>
-                                <td class="border border-slate-400 py-1.5 px-2"></td>
-                            </tr>` : ''}
                             <tr>
                                 <td colspan="6" class="border border-slate-400 py-2 px-2.5 italic text-center">Tổng số tiền (viết bằng chữ): <strong>${numberToVietnameseWords(o.total)}</strong></td>
                             </tr>
