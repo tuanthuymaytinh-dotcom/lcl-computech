@@ -4032,6 +4032,36 @@
 
 
 
+
+        // --- v100: Click mã đơn hàng trong Thẻ Kho để mở ngay chi tiết đơn + Đồng bộ tìm kiếm kho (#inv-search) cho cả SP đã hết hàng ---
+        document.addEventListener('click', (e) => {
+            const btn = e.target && e.target.closest ? e.target.closest('[data-open-order-from-sc]') : null;
+            if (!btn) return;
+            const raw = btn.getAttribute('data-open-order-from-sc') || '';
+            let orderId = '';
+            try { orderId = decodeURIComponent(raw); } catch (_) { orderId = raw; }
+            if (!orderId) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const scModal = document.getElementById('modal-stock-card-v92');
+            if (scModal) {
+                scModal.classList.add('hidden');
+                scModal.classList.remove('flex');
+            }
+            if (typeof window.openOrderDetail === 'function') {
+                window.openOrderDetail(orderId);
+            } else if (typeof openOrderDetail === 'function') {
+                openOrderDetail(orderId);
+            }
+        });
+        document.addEventListener('input', (e) => {
+            if (e.target && e.target.id === 'inv-search') {
+                if (typeof renderInventoryStockSummary === 'function') {
+                    renderInventoryStockSummary();
+                }
+            }
+        });
+
         // --- v99: Đóng modal Thẻ Kho khi bấm nền tối bên ngoài hoặc nhấn phím ESC ---
         document.addEventListener('click', (e) => {
             if (e.target && e.target.id === 'modal-stock-card-v92') {
@@ -4348,7 +4378,7 @@
                 const matched = (o.items || []).filter(oi => (oi.name || '').trim().toLowerCase() === target);
                 if (!matched.length) return;
                 const cust = (appState.customers || []).find(c => c.id === o.customerId);
-                outRows.push(`<tr class="border-b border-slate-100"><td class="py-1.5 px-2 font-bold text-blue-700">${o.id}</td><td class="py-1.5 px-2">${o.date || '-'}</td><td class="py-1.5 px-2 font-semibold">${cust ? cust.name : 'Khách lẻ'}</td><td class="py-1.5 px-2 text-center font-bold">${matched.length}</td><td class="py-1.5 px-2 text-right font-bold text-emerald-700">${fmt(matched[0].price)}</td></tr>`);
+                outRows.push(`<tr class="border-b border-slate-100 hover:bg-blue-50/60 transition"><td class="py-1.5 px-2 font-bold text-blue-700"><button type="button" data-open-order-from-sc="${encodeURIComponent(o.id)}" class="underline decoration-dotted hover:text-blue-900 font-extrabold cursor-pointer" title="Click để mở chi tiết đơn hàng ${o.id}">${o.id}</button></td><td class="py-1.5 px-2">${o.date || '-'}</td><td class="py-1.5 px-2 font-semibold">${cust ? cust.name : 'Khách lẻ'}</td><td class="py-1.5 px-2 text-center font-bold">${matched.length}</td><td class="py-1.5 px-2 text-right font-bold text-emerald-700">${fmt(matched[0].price)}</td></tr>`);
             });
 
             body.innerHTML = `
@@ -6747,8 +6777,12 @@
             const grid = document.getElementById('inventory-stock-summary-grid');
             if (!grid) return;
             const lowOnly = document.getElementById('filter-low-stock-only')?.checked;
+            const searchQ = (document.getElementById('inv-search')?.value || '').trim().toLowerCase();
             let list = computeStockSummaryByModel();
             if (lowOnly) list = list.filter(m => m.availableCount <= 1);
+            if (searchQ) {
+                list = list.filter(m => (m.name || '').toLowerCase().includes(searchQ));
+            }
 
             grid.innerHTML = list.length === 0
                 ? `<div class="col-span-full py-4 text-center text-xs text-slate-400">Không có dòng sản phẩm nào khớp điều kiện lọc.</div>`
