@@ -6777,14 +6777,14 @@
             const grid = document.getElementById('inventory-stock-summary-grid');
             if (!grid) return;
             const lowOnly = document.getElementById('filter-low-stock-only')?.checked;
-            const normVN = (str) => String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
-            const searchQ = normVN(document.getElementById('inv-search')?.value || '');
+            const searchRaw = (document.getElementById('inv-search')?.value || '').trim();
+            const searchQ = (typeof stripViTones === 'function') ? stripViTones(searchRaw) : searchRaw.toLowerCase();
             let list = computeStockSummaryByModel();
-            if (lowOnly) list = list.filter(m => m.availableCount <= 1);
+            if (lowOnly && !searchQ) list = list.filter(m => m.availableCount <= 1);
             if (searchQ) {
                 const terms = searchQ.split(/\s+/).filter(Boolean);
                 list = list.filter(m => {
-                    const nName = normVN(m.name || '');
+                    const nName = (typeof stripViTones === 'function') ? stripViTones(m.name || '') : (m.name || '').toLowerCase();
                     return terms.every(t => nName.includes(t));
                 });
             }
@@ -6882,7 +6882,7 @@
                     if (it.status !== 'AVAILABLE' || !it.importDate) return false;
                     const ageDays = Math.floor((new Date(getTodayStr() + 'T00:00:00').getTime() - new Date(it.importDate + 'T00:00:00').getTime()) / 86400000);
                     if (ageDays < 30) return false;
-                } else if (status !== 'ALL' && it.status !== status) {
+                } else if (!q && status !== 'ALL' && it.status !== status) {
                     return false;
                 }
                 if (q) {
