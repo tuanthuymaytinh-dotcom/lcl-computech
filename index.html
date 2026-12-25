@@ -4048,10 +4048,10 @@
                 scModal.classList.add('hidden');
                 scModal.classList.remove('flex');
             }
-            if (typeof window.openOrderDetail === 'function') {
-                window.openOrderDetail(orderId);
-            } else if (typeof openOrderDetail === 'function') {
-                openOrderDetail(orderId);
+            if (typeof window.openOrderDetailModal === 'function') {
+                window.openOrderDetailModal(orderId);
+            } else if (typeof openOrderDetailModal === 'function') {
+                openOrderDetailModal(orderId);
             }
         });
         document.addEventListener('input', (e) => {
@@ -6777,11 +6777,16 @@
             const grid = document.getElementById('inventory-stock-summary-grid');
             if (!grid) return;
             const lowOnly = document.getElementById('filter-low-stock-only')?.checked;
-            const searchQ = (document.getElementById('inv-search')?.value || '').trim().toLowerCase();
+            const normVN = (str) => String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
+            const searchQ = normVN(document.getElementById('inv-search')?.value || '');
             let list = computeStockSummaryByModel();
             if (lowOnly) list = list.filter(m => m.availableCount <= 1);
             if (searchQ) {
-                list = list.filter(m => (m.name || '').toLowerCase().includes(searchQ));
+                const terms = searchQ.split(/\s+/).filter(Boolean);
+                list = list.filter(m => {
+                    const nName = normVN(m.name || '');
+                    return terms.every(t => nName.includes(t));
+                });
             }
 
             grid.innerHTML = list.length === 0
