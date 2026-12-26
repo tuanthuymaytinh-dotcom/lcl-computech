@@ -1527,95 +1527,141 @@
                 </section>
 
                 <!-- TAB 9: FINANCE & SERVICE INCOME (CÓ CHỌN / THÊM KHÁCH HÀNG & GỢI Ý DỊCH VỤ CÀI WIN, VỆ SINH, SỬA LẺ) -->
-                <section id="tab-finance" class="tab-panel space-y-5">
+                <section id="tab-finance" class="tab-panel space-y-4">
+                    <!-- Header & Bộ lọc kỳ -->
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <h1 class="text-lg sm:text-xl font-extrabold text-slate-900">Thu Chi & Dịch Vụ (Cài Win, Sửa Chữa, Chi Phí Tháng)</h1>
-                            <p class="text-xs text-slate-500">Gắn trực tiếp tên khách hàng khi thu dịch vụ lẻ (cài Win, vệ sinh, sửa chữa) hoặc thêm nhanh khách hàng mới</p>
+                            <h1 class="text-lg sm:text-xl font-extrabold text-slate-900">Sổ Quỹ & Thu Chi Chuẩn Kế Toán</h1>
+                            <p class="text-xs text-slate-500">Quản lý dòng tiền Tiền mặt / Ngân hàng, ghi nhận Thu – Chi – Chuyển quỹ nội bộ & đồng bộ trực tiếp Báo cáo P&L</p>
                         </div>
-                        <div class="flex items-center gap-2 text-xs">
+                        <div class="flex flex-wrap items-center gap-2 text-xs">
                             <label class="font-bold text-slate-700">Tháng xem:</label>
                             <input id="finance-month-filter" type="month" onchange="renderFinanceTab()" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-bold">
+                            <button type="button" onclick="toggleFinAllMonths()" id="btn-fin-all-months" class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-bold text-slate-700">Tất cả tháng</button>
                         </div>
                     </div>
 
-                    <div id="finance-kpi-strip" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3">
-                        <div class="bg-white p-3.5 rounded-2xl border border-emerald-200">
-                            <div class="text-[10px] font-bold text-emerald-800 uppercase">Quỹ Tiền Mặt Tại Quầy</div>
+                    <!-- Tầng 1: Số Dư Quỹ & Dòng Tiền -->
+                    <div id="finance-kpi-strip" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
+                        <div onclick="setFinFundFilter('CASH')" title="Click để lọc riêng giao dịch Tiền mặt" class="cursor-pointer bg-white p-3.5 rounded-2xl border border-emerald-200 hover:border-emerald-500 hover:shadow-sm transition">
+                            <div class="flex items-center justify-between text-[10px] font-bold text-emerald-800 uppercase"><span>Quỹ Tiền Mặt</span><i class="fa-solid fa-money-bill-wave text-emerald-600"></i></div>
                             <div id="fin-fund-cash-bal" class="text-base font-black text-emerald-700 mt-1">0 ₫</div>
-                            <div class="text-[10px] text-slate-500 mt-0.5">Đối soát tiền mặt cuối ngày</div>
+                            <div class="text-[10px] text-slate-400 mt-0.5">Click lọc sổ Tiền mặt →</div>
                         </div>
-                        <div class="bg-white p-3.5 rounded-2xl border border-indigo-200">
-                            <div class="text-[10px] font-bold text-indigo-800 uppercase">TK Ngân Hàng (MB Bank 2995577777)</div>
+                        <div onclick="setFinFundFilter('MB_BANK')" title="Click để lọc riêng giao dịch MB Bank" class="cursor-pointer bg-white p-3.5 rounded-2xl border border-indigo-200 hover:border-indigo-500 hover:shadow-sm transition">
+                            <div class="flex items-center justify-between text-[10px] font-bold text-indigo-800 uppercase"><span>MB Bank (2995577777)</span><i class="fa-solid fa-building-columns text-indigo-600"></i></div>
                             <div id="fin-fund-bank-bal" class="text-base font-black text-indigo-700 mt-1">0 ₫</div>
-                            <div class="text-[10px] text-slate-500 mt-0.5">Đối soát chuyển khoản</div>
+                            <div class="text-[10px] text-slate-400 mt-0.5">Click lọc sổ Ngân hàng →</div>
                         </div>
-                        <div class="bg-white p-3.5 rounded-2xl border border-slate-200">
-                            <div class="text-[10px] font-bold text-slate-500 uppercase">Thu Dịch Vụ / Thu Khác Tháng</div>
-                            <div id="fin-month-income" class="text-base font-extrabold text-emerald-700 mt-1">0 ₫</div>
+                        <div onclick="setFinTypeFilter('INCOME')" title="Click để lọc các khoản Thu" class="cursor-pointer bg-white p-3.5 rounded-2xl border border-slate-200 hover:border-teal-500 transition">
+                            <div class="text-[10px] font-bold text-slate-500 uppercase">Tổng Thu Khác Kỳ</div>
+                            <div id="fin-month-income" class="text-base font-extrabold text-teal-700 mt-1">0 ₫</div>
+                            <div class="text-[10px] text-teal-600 mt-0.5">Dịch vụ, sửa lẻ, hoàn phí</div>
                         </div>
-                        <div class="bg-white p-3.5 rounded-2xl border border-slate-200">
-                            <div class="text-[10px] font-bold text-slate-500 uppercase">Tổng Chi Phí Tháng</div>
+                        <div onclick="setFinTypeFilter('EXPENSE')" title="Click để lọc các khoản Chi" class="cursor-pointer bg-white p-3.5 rounded-2xl border border-slate-200 hover:border-rose-500 transition">
+                            <div class="text-[10px] font-bold text-slate-500 uppercase">Tổng Chi Phí Kỳ</div>
                             <div id="fin-month-expense" class="text-base font-extrabold text-rose-600 mt-1">0 ₫</div>
+                            <div class="text-[10px] text-rose-500 mt-0.5">Xăng xe, lãi NH, mặt bằng...</div>
                         </div>
-                        <div class="bg-white p-3.5 rounded-2xl border border-blue-200">
-                            <div class="text-[10px] font-bold text-blue-800 uppercase">Lợi Nhuận Ròng Tháng</div>
-                            <div id="fin-month-net" class="text-base font-extrabold text-blue-700 mt-1">0 ₫</div>
+                        <div class="bg-slate-900 text-white p-3.5 rounded-2xl border border-slate-800 col-span-2 sm:col-span-1">
+                            <div class="text-[10px] font-bold text-slate-300 uppercase">Lợi Nhuận Ròng Kỳ</div>
+                            <div id="fin-month-net" class="text-base font-black text-emerald-400 mt-1">0 ₫</div>
+                            <div class="text-[10px] text-slate-400 mt-0.5">Lãi gộp + Thu khác − Chi</div>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                        <!-- Add Expense / Income Form -->
-                        <div class="lg:col-span-5 bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-3 text-xs">
-                            <h3 class="font-bold text-slate-900 text-sm">Ghi Nhận Khoản Chi / Thu Dịch Vụ Mới</h3>
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <!-- Tầng 2: 2 Cột (4/12 Lập Phiếu Nhanh — 8/12 Sổ Quỹ Chi Tiết) -->
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                        <!-- Cột trái (4/12): Khung Lập / Sửa Phiếu Nhanh -->
+                        <div class="lg:col-span-4 lg:sticky lg:top-4 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-3 text-xs">
+                            <div class="flex items-center justify-between">
+                                <h3 id="fin-form-heading" class="font-extrabold text-slate-900 text-sm">Lập Phiếu Thu / Chi Nhanh</h3>
+                                <button type="button" id="btn-fin-cancel-edit" onclick="cancelEditFinanceRecord()" class="hidden px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px]">Hủy sửa</button>
+                            </div>
+
+                            <!-- 3 Tab loại phiếu trực quan -->
+                            <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 font-bold text-[11px]">
+                                <button type="button" id="fin-tab-btn-EXPENSE" onclick="switchFinTypeTab('EXPENSE')" class="py-1.5 rounded-lg bg-rose-600 text-white shadow-2xs transition">Phiếu Chi (−)</button>
+                                <button type="button" id="fin-tab-btn-INCOME" onclick="switchFinTypeTab('INCOME')" class="py-1.5 rounded-lg text-slate-600 hover:bg-white transition">Phiếu Thu (+)</button>
+                                <button type="button" id="fin-tab-btn-TRANSFER" onclick="switchFinTypeTab('TRANSFER')" class="py-1.5 rounded-lg text-slate-600 hover:bg-white transition">Chuyển Quỹ</button>
+                            </div>
+                            <select id="fin-type" onchange="onFinanceTypeChange()" class="hidden">
+                                <option value="EXPENSE">Chi phí vận hành (-)</option>
+                                <option value="INCOME">Thu dịch vụ lẻ (+)</option>
+                                <option value="TRANSFER">Chuyển quỹ nội bộ</option>
+                            </select>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                 <div>
-                                    <label class="block font-bold text-slate-700 mb-1">Loại phiếu</label>
-                                    <select id="fin-type" onchange="onFinanceTypeChange()" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white font-bold">
-                                        <option value="EXPENSE">Chi phí vận hành (-)</option>
-                                        <option value="INCOME">Thu dịch vụ lẻ (+)</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label class="block font-bold text-slate-700 mb-1">Quỹ / Tài khoản</label>
+                                    <label id="fin-fund-label" class="block font-bold text-slate-700 mb-1">Quỹ / Tài khoản</label>
                                     <select id="fin-fund-account" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white font-bold text-indigo-800">
                                         <option value="CASH">Tiền mặt tại quầy</option>
                                         <option value="MB_BANK">MB Bank (2995577777)</option>
                                         <option value="OTHER_BANK">TK Ngân hàng khác</option>
                                     </select>
                                 </div>
-                                <div>
+                                <div id="fin-to-fund-wrap" class="hidden">
+                                    <label class="block font-bold text-blue-700 mb-1">Chuyển sang Quỹ</label>
+                                    <select id="fin-to-fund-account" class="w-full px-2.5 py-2 rounded-xl border border-blue-200 bg-blue-50/40 font-bold text-blue-800">
+                                        <option value="MB_BANK">MB Bank (2995577777)</option>
+                                        <option value="CASH">Tiền mặt tại quầy</option>
+                                        <option value="OTHER_BANK">TK Ngân hàng khác</option>
+                                    </select>
+                                </div>
+                                <div id="fin-cat-wrap">
                                     <label class="block font-bold text-slate-700 mb-1">Nhóm chi phí / dịch vụ</label>
                                     <div class="flex gap-1">
-                                        <select id="fin-category" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white font-semibold"></select>
-                                        <button type="button" onclick="toggleInlineCategoryBox('fin-inline-cat-box')" title="Thêm nhóm chi phí / dịch vụ mới" class="px-2.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold shrink-0">+</button>
-                                        <button type="button" onclick="deleteSelectedFinanceCategoryV105()" title="Xóa / Bớt nhóm chi phí đang chọn" class="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-extrabold shrink-0">−</button>
+                                        <select id="fin-category" class="w-full px-2 py-2 rounded-xl border border-slate-200 bg-white font-semibold"></select>
+                                        <button type="button" onclick="toggleInlineCategoryBox('fin-inline-cat-box')" title="Thêm nhóm mới" class="px-2 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-extrabold shrink-0">+</button>
+                                        <button type="button" onclick="deleteSelectedFinanceCategoryV105()" title="Xóa nhóm đang chọn" class="px-2 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-extrabold shrink-0">−</button>
                                     </div>
                                 </div>
                             </div>
+
                             <div id="fin-inline-cat-box" class="hidden p-2.5 rounded-xl bg-indigo-50/80 border border-indigo-200 flex items-center gap-2 text-xs">
-                                <input id="fin-new-cat-input" type="text" placeholder="Nhập tên nhóm chi phí hoặc dịch vụ mới..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-indigo-300 bg-white font-semibold">
-                                <button type="button" onclick="saveInlineFinanceCategory()" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-bold">Lưu Nhóm</button>
+                                <input id="fin-new-cat-input" type="text" placeholder="Nhập tên nhóm mới..." class="flex-1 px-2.5 py-1.5 rounded-lg border border-indigo-300 bg-white font-semibold">
+                                <button type="button" onclick="saveInlineFinanceCategory()" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white font-bold">Lưu</button>
                                 <button type="button" onclick="toggleInlineCategoryBox('fin-inline-cat-box')" class="px-2 py-1.5 rounded-lg bg-white text-slate-600 font-bold">Hủy</button>
                             </div>
-                            <div class="hidden">
+
+                            <!-- Gợi ý nhanh 1 chạm cho Phiếu Chi -->
+                            <div id="fin-expense-presets" class="flex flex-wrap gap-1.5">
+                                <button type="button" onclick="applyFinServicePreset('Đổ xăng giao hàng / đi lại', 100000)" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px]">+ Xăng xe</button>
+                                <button type="button" onclick="applyFinServicePreset('Cước ship / gửi hàng', 50000)" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px]">+ Ship hàng</button>
+                                <button type="button" onclick="applyFinServicePreset('Tiền lãi ngân hàng hàng tháng', 0)" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px]">+ Lãi NH</button>
+                                <button type="button" onclick="applyFinServicePreset('Mua vật tư / ăn uống tiếp khách', 0)" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-[10px]">+ Vật tư</button>
                             </div>
 
-                            <!-- Gợi ý nhanh dịch vụ hay dùng khi chọn Thu dịch vụ lẻ -->
+                            <!-- Gợi ý nhanh 1 chạm cho Phiếu Thu -->
                             <div id="fin-service-presets" class="hidden flex flex-wrap gap-1.5">
-                                <button type="button" onclick="applyFinServicePreset('Cài Win + Office + Phần mềm đồ họa', 150000)" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[10px]">+ Cài Win (150k)</button>
-                                <button type="button" onclick="applyFinServicePreset('Vệ sinh laptop + Tra keo tản nhiệt MX-4', 200000)" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[10px]">+ Vệ sinh & Keo (200k)</button>
-                                <button type="button" onclick="applyFinServicePreset('Sửa chữa phần cứng / Nâng cấp lấy ngay', 300000)" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[10px]">+ Sửa lẻ (300k)</button>
+                                <button type="button" onclick="applyFinServicePreset('Cài Win + Office + Phần mềm', 150000)" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[10px]">+ Cài Win (150k)</button>
+                                <button type="button" onclick="applyFinServicePreset('Vệ sinh laptop + Tra keo MX-4', 200000)" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[10px]">+ Vệ sinh (200k)</button>
+                                <button type="button" onclick="applyFinServicePreset('Sửa chữa phần cứng / Nâng cấp', 300000)" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-[10px]">+ Sửa lẻ (300k)</button>
                             </div>
 
-                            <!-- Khách hàng liên quan (Cho phép chọn hoặc thêm mới ngay tại đây) -->
-                            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <div>
+                                    <label class="block font-bold text-slate-700 mb-1">Số tiền (₫) *</label>
+                                    <input id="fin-amount" type="text" placeholder="500.000" oninput="formatMoneyInput(this)" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-extrabold text-slate-900">
+                                </div>
+                                <div>
+                                    <label class="block font-bold text-slate-700 mb-1">Ngày ghi nhận</label>
+                                    <input id="fin-date" type="date" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 font-semibold">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1">Nội dung / Diễn giải *</label>
+                                <input id="fin-title" type="text" placeholder="VD: Đổ xăng giao hàng / Cài Win cho anh Hùng..." class="w-full px-3 py-2 rounded-xl border border-slate-200">
+                            </div>
+
+                            <!-- Khách hàng liên quan -->
+                            <div id="fin-cust-wrap" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                                 <div class="flex items-center justify-between">
-                                    <label class="font-bold text-slate-700">Khách hàng (Tùy chọn - Hữu ích khi thu dịch vụ lẻ)</label>
-                                    <button type="button" onclick="toggleFinQuickCustomerBox()" class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold text-[10px]">+ Thêm KH Mới</button>
+                                    <label class="font-bold text-slate-600 text-[11px]">Khách hàng (Tùy chọn)</label>
+                                    <button type="button" onclick="toggleFinQuickCustomerBox()" class="px-2 py-0.5 rounded bg-blue-600 text-white font-bold text-[10px]">+ Thêm KH</button>
                                 </div>
                                 <select id="fin-customer-select" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold"></select>
-
                                 <div id="fin-quick-cust-box" class="hidden p-2 rounded-lg bg-white border border-blue-200 space-y-1.5">
                                     <div class="grid grid-cols-2 gap-1.5">
                                         <input id="fin-new-cust-name" type="text" placeholder="Tên khách hàng *" class="px-2 py-1 rounded border border-slate-300">
@@ -1623,48 +1669,44 @@
                                     </div>
                                     <div class="flex justify-end gap-1.5">
                                         <button type="button" onclick="toggleFinQuickCustomerBox()" class="px-2 py-1 rounded bg-slate-100 font-bold">Hủy</button>
-                                        <button type="button" onclick="saveFinQuickCustomer()" class="px-2.5 py-1 rounded bg-blue-600 text-white font-bold">Lưu & Chọn KH</button>
+                                        <button type="button" onclick="saveFinQuickCustomer()" class="px-2.5 py-1 rounded bg-blue-600 text-white font-bold">Lưu & Chọn</button>
                                     </div>
                                 </div>
                             </div>
 
-                            <div>
-                                <label class="block font-bold text-slate-700 mb-1">Nội dung chi tiết *</label>
-                                <input id="fin-title" type="text" placeholder="VD: Cài Win + Office cho anh Hùng / Tiền thuê mặt bằng..." class="w-full px-3 py-2 rounded-xl border border-slate-200">
-                            </div>
-                            <div class="grid grid-cols-2 gap-3">
-                                <div>
-                                    <label class="block font-bold text-slate-700 mb-1">Số tiền (₫) *</label>
-                                    <input id="fin-amount" type="text" placeholder="150.000" oninput="formatMoneyInput(this)" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">
-                                </div>
-                                <div>
-                                    <label class="block font-bold text-slate-700 mb-1">Ngày ghi nhận</label>
-                                    <input id="fin-date" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-200">
-                                </div>
-                            </div>
-                            <button onclick="addFinanceRecord()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold">
-                                Lưu Vào Sổ Thu Chi
+                            <button type="button" id="btn-fin-submit" onclick="addFinanceRecord()" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold shadow-sm transition">
+                                Lưu Phiếu Chi Vào Sổ Quỹ
                             </button>
                         </div>
 
-                        <!-- Expense List -->
-                        <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
+                        <!-- Cột phải (8/12): Bảng Sổ Quỹ Chi Tiết Chuẩn Kế Toán -->
+                        <div class="lg:col-span-8 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
                             <div class="flex flex-wrap items-center justify-between gap-2">
-                                <h3 class="font-bold text-slate-900 text-sm">Danh Sách Khoản Thu / Chi Trong Tháng</h3>
-                                <select id="fin-cat-filter" onchange="renderFinanceTab()" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white">
-                                    <option value="ALL">Tất cả nhóm</option>
-                                    <option value="Tiền thuê nhà / mặt bằng">Tiền thuê nhà / mặt bằng</option>
-                                    <option value="Thuê nhân công / Lương">Thuê nhân công / Lương</option>
-                                    <option value="Tiền điện, nước, Internet">Tiền điện, nước, Internet</option>
-                                    <option value="Vật tư kỹ thuật / Keo tản nhiệt">Vật tư kỹ thuật / Keo tản nhiệt</option>
-                                    <option value="Cước vận chuyển / Ship">Cước vận chuyển / Ship</option>
-                                    <option value="Chi phí phát sinh khác">Chi phí phát sinh khác</option>
-                                    <option value="Thu dịch vụ cài Win / Cài đặt">Thu dịch vụ cài Win / Cài đặt</option>
-                                    <option value="Thu dịch vụ vệ sinh / Sửa lẻ">Thu dịch vụ vệ sinh / Sửa lẻ</option>
-                                    <option value="Hoàn tiền trả hàng NCC">Hoàn tiền trả hàng NCC</option>
-                                </select>
+                                <h3 class="font-extrabold text-slate-900 text-sm flex items-center gap-2">
+                                    <i class="fa-solid fa-book-open text-indigo-600"></i>Sổ Quỹ Chi Tiết
+                                    <span id="fin-list-count-badge" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">0 phiếu</span>
+                                </h3>
+                                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                                    <input id="fin-search-input" type="text" oninput="renderFinanceTab()" placeholder="Tìm nội dung..." class="px-2.5 py-1.5 rounded-xl border border-slate-200 w-36 sm:w-44">
+                                    <select id="fin-fund-filter" onchange="renderFinanceTab()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold">
+                                        <option value="ALL">Tất cả quỹ</option>
+                                        <option value="CASH">Tiền mặt</option>
+                                        <option value="MB_BANK">MB Bank</option>
+                                        <option value="OTHER_BANK">NH Khác</option>
+                                    </select>
+                                    <select id="fin-type-filter" onchange="renderFinanceTab()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold">
+                                        <option value="ALL">Tất cả loại</option>
+                                        <option value="EXPENSE">Phiếu Chi (−)</option>
+                                        <option value="INCOME">Phiếu Thu (+)</option>
+                                        <option value="TRANSFER">Chuyển Quỹ</option>
+                                    </select>
+                                    <select id="fin-cat-filter" onchange="renderFinanceTab()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white max-w-[160px]">
+                                        <option value="ALL">Tất cả nhóm</option>
+                                    </select>
+                                </div>
                             </div>
-                            <div id="finance-records-list" class="space-y-2 max-h-[380px] overflow-y-auto"></div>
+
+                            <div id="finance-records-list" class="overflow-x-auto border border-slate-200 rounded-xl max-h-[540px] overflow-y-auto"></div>
                         </div>
                     </div>
                 </section>
@@ -4056,28 +4098,99 @@
             if (typeof showToast === 'function') showToast(`Đã xóa nhóm "${catName}"!`);
         };
 
+        window.switchFinTypeTab = (type) => {
+            const sel = document.getElementById('fin-type');
+            if (sel) sel.value = type;
+            ['EXPENSE', 'INCOME', 'TRANSFER'].forEach(t => {
+                const btn = document.getElementById('fin-tab-btn-' + t);
+                if (!btn) return;
+                if (t === type) {
+                    btn.className = t === 'EXPENSE'
+                        ? 'py-1.5 rounded-lg bg-rose-600 text-white shadow-2xs transition'
+                        : t === 'INCOME'
+                            ? 'py-1.5 rounded-lg bg-emerald-600 text-white shadow-2xs transition'
+                            : 'py-1.5 rounded-lg bg-blue-600 text-white shadow-2xs transition';
+                } else {
+                    btn.className = 'py-1.5 rounded-lg text-slate-600 hover:bg-white transition';
+                }
+            });
+            const isTr = type === 'TRANSFER';
+            const isExp = type === 'EXPENSE';
+            document.getElementById('fin-to-fund-wrap')?.classList.toggle('hidden', !isTr);
+            document.getElementById('fin-cat-wrap')?.classList.toggle('hidden', isTr);
+            document.getElementById('fin-cust-wrap')?.classList.toggle('hidden', isTr);
+            document.getElementById('fin-expense-presets')?.classList.toggle('hidden', !isExp);
+            document.getElementById('fin-service-presets')?.classList.toggle('hidden', type !== 'INCOME');
+            const fundLbl = document.getElementById('fin-fund-label');
+            if (fundLbl) fundLbl.textContent = isTr ? 'Chuyển từ Quỹ' : 'Quỹ / Tài khoản';
+            const submitBtn = document.getElementById('btn-fin-submit');
+            if (submitBtn && !window._editingFinId) {
+                submitBtn.textContent = isTr ? 'Lưu Chuyển Quỹ Nội Bộ' : (isExp ? 'Lưu Phiếu Chi Vào Sổ Quỹ' : 'Lưu Phiếu Thu Vào Sổ Quỹ');
+                submitBtn.className = `w-full py-2.5 rounded-xl text-white font-extrabold shadow-sm transition ${isTr ? 'bg-blue-600 hover:bg-blue-700' : isExp ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'}`;
+            }
+            if (!isTr && typeof onFinanceTypeChange === 'function') onFinanceTypeChange();
+        };
+
+        window.setFinFundFilter = (fund) => {
+            const el = document.getElementById('fin-fund-filter');
+            if (el) el.value = (el.value === fund) ? 'ALL' : fund;
+            if (typeof renderFinanceTab === 'function') renderFinanceTab();
+        };
+
+        window.setFinTypeFilter = (type) => {
+            const el = document.getElementById('fin-type-filter');
+            if (el) el.value = (el.value === type) ? 'ALL' : type;
+            if (typeof renderFinanceTab === 'function') renderFinanceTab();
+        };
+
+        window.toggleFinAllMonths = () => {
+            window._finShowAllMonths = !window._finShowAllMonths;
+            const btn = document.getElementById('btn-fin-all-months');
+            if (btn) {
+                btn.className = window._finShowAllMonths
+                    ? 'px-3 py-1.5 rounded-xl bg-slate-900 text-white font-bold'
+                    : 'px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 font-bold text-slate-700';
+            }
+            if (typeof renderFinanceTab === 'function') renderFinanceTab();
+        };
+
+        window.cancelEditFinanceRecord = (silent) => {
+            window._editingFinId = null;
+            const h = document.getElementById('fin-form-heading');
+            if (h) h.textContent = 'Lập Phiếu Thu / Chi Nhanh';
+            document.getElementById('btn-fin-cancel-edit')?.classList.add('hidden');
+            window.switchFinTypeTab(document.getElementById('fin-type')?.value || 'EXPENSE');
+            if (!silent && typeof renderFinanceTab === 'function') renderFinanceTab();
+        };
+
         window.editFinanceRecordV105 = (id) => {
             const rec = (appState.financeRecords || []).find(f => f.id === id);
             if (!rec) return;
-            const newTitle = prompt('Sửa nội dung khoản Thu / Chi:', rec.title || '');
-            if (newTitle === null) return;
-            const newAmtStr = prompt('Sửa số tiền (VNĐ):', String(rec.amount || 0));
-            if (newAmtStr === null) return;
-            const newAmt = typeof parseMoney === 'function' ? parseMoney(newAmtStr) : Number(String(newAmtStr).replace(/[^0-9]/g, ''));
-            if (!newTitle.trim() || !newAmt || newAmt <= 0) {
-                if (typeof showToast === 'function') showToast('Nội dung hoặc số tiền không hợp lệ!', 'error');
-                return;
+            window._editingFinId = id;
+            window.switchFinTypeTab(rec.type || 'EXPENSE');
+            const fundEl = document.getElementById('fin-fund-account');
+            if (fundEl) fundEl.value = rec.fundAccount || 'CASH';
+            const toFundEl = document.getElementById('fin-to-fund-account');
+            if (toFundEl && rec.toFundAccount) toFundEl.value = rec.toFundAccount;
+            const catEl = document.getElementById('fin-category');
+            if (catEl && rec.category) catEl.value = rec.category;
+            const titleEl = document.getElementById('fin-title');
+            if (titleEl) titleEl.value = rec.title || '';
+            const amtEl = document.getElementById('fin-amount');
+            if (amtEl) amtEl.value = typeof formatDots === 'function' ? formatDots(rec.amount || 0) : String(rec.amount || 0);
+            const dateEl = document.getElementById('fin-date');
+            if (dateEl && rec.date) dateEl.value = rec.date;
+            const custEl = document.getElementById('fin-customer-select');
+            if (custEl) custEl.value = rec.customerId || '';
+            const h = document.getElementById('fin-form-heading');
+            if (h) h.innerHTML = `<span class="text-blue-700">Đang sửa phiếu ${rec.id}</span>`;
+            document.getElementById('btn-fin-cancel-edit')?.classList.remove('hidden');
+            const submitBtn = document.getElementById('btn-fin-submit');
+            if (submitBtn) {
+                submitBtn.textContent = 'Lưu Cập Nhật Phiếu';
+                submitBtn.className = 'w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold shadow-sm transition';
             }
-            const newDate = prompt('Sửa ngày (YYYY-MM-DD):', rec.date || '');
-            if (newDate === null) return;
-            rec.title = newTitle.trim();
-            rec.amount = newAmt;
-            if (/^\d{4}-\d{2}-\d{2}$/.test(newDate.trim())) rec.date = newDate.trim();
-            if (typeof saveState === 'function') saveState(true);
             if (typeof renderFinanceTab === 'function') renderFinanceTab();
-            if (typeof renderProfitChart === 'function') renderProfitChart();
-            if (typeof window.renderPnl3TierReportV92 === 'function') window.renderPnl3TierReportV92();
-            if (typeof showToast === 'function') showToast('Đã cập nhật khoản Thu / Chi!');
         };
 
 
@@ -4381,7 +4494,7 @@
                 if (!matchDate(t.date || t.createdAt)) return;
                 const amt = Number(t.amount || 0);
                 const cat = `${t.category || ''} ${t.note || ''} ${t.description || ''} ${t.type || ''}`;
-                if (excludeKw.test(cat)) return;
+                if (t.type === 'TRANSFER' || excludeKw.test(cat)) return;
                 const isIn = (t.type === 'IN' || t.type === 'INCOME' || t.type === 'THU' || t.kind === 'THU');
                 if (isIn) {
                     if (serviceKw.test(cat)) serviceRev += amt;
@@ -13247,14 +13360,22 @@
             if (dateInp && !dateInp.value) dateInp.value = getTodayStr();
 
             const month = monthInp?.value || getTodayStr().slice(0, 7);
+            const showAllMonths = !!window._finShowAllMonths;
             const catFilter = document.getElementById('fin-cat-filter')?.value || 'ALL';
+            const fundFilter = document.getElementById('fin-fund-filter')?.value || 'ALL';
+            const typeFilter = document.getElementById('fin-type-filter')?.value || 'ALL';
+            const searchQ = (typeof stripViTones === 'function')
+                ? stripViTones(document.getElementById('fin-search-input')?.value || '')
+                : (document.getElementById('fin-search-input')?.value || '').trim().toLowerCase();
 
-            const monthFin = appState.financeRecords.filter(f => (f.date || '').startsWith(month));
+            const monthFin = showAllMonths
+                ? [...appState.financeRecords]
+                : appState.financeRecords.filter(f => (f.date || '').startsWith(month));
             const extraIncome = monthFin.filter(f => f.type === 'INCOME').reduce((s, f) => s + (Number(f.amount) || 0), 0);
             const totalExpense = monthFin.filter(f => f.type === 'EXPENSE').reduce((s, f) => s + (Number(f.amount) || 0), 0);
 
             let monthGross = 0;
-            appState.orders.filter(o => (o.date || '').startsWith(month)).forEach(o => {
+            appState.orders.filter(o => showAllMonths || (o.date || '').startsWith(month)).forEach(o => {
                 let cost = 0;
                 (o.items || []).forEach(oi => {
                     const inv = appState.items.find(i => i.id === oi.itemId);
@@ -13273,61 +13394,143 @@
 
             const listEl = document.getElementById('finance-records-list');
             if (listEl) {
-                const shown = monthFin.filter(f => catFilter === 'ALL' || f.category === catFilter);
+                const shown = monthFin.filter(f => {
+                    if (catFilter !== 'ALL' && f.category !== catFilter) return false;
+                    if (typeFilter !== 'ALL' && f.type !== typeFilter) return false;
+                    if (fundFilter !== 'ALL' && (f.fundAccount || 'CASH') !== fundFilter && f.toFundAccount !== fundFilter) return false;
+                    if (searchQ) {
+                        const hay = (typeof stripViTones === 'function')
+                            ? stripViTones(`${f.title || ''} ${f.category || ''} ${f.id || ''}`)
+                            : `${f.title || ''} ${f.category || ''} ${f.id || ''}`.toLowerCase();
+                        if (!hay.includes(searchQ)) return false;
+                    }
+                    return true;
+                });
+
+                const countBadge = document.getElementById('fin-list-count-badge');
+                if (countBadge) countBadge.textContent = `${shown.length} phiếu`;
+
+                const fundText = (code) => code === 'MB_BANK'
+                    ? '<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-bold">MB Bank</span>'
+                    : code === 'OTHER_BANK'
+                        ? '<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-bold">NH Khác</span>'
+                        : '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">Tiền mặt</span>';
+
+                const sumIn = shown.filter(f => f.type === 'INCOME').reduce((s, f) => s + (Number(f.amount) || 0), 0);
+                const sumOut = shown.filter(f => f.type === 'EXPENSE').reduce((s, f) => s + (Number(f.amount) || 0), 0);
+                const diffInOut = sumIn - sumOut;
+
                 listEl.innerHTML = shown.length === 0
-                    ? `<div class="py-8 text-center text-xs text-slate-400">Chưa có khoản thu/chi nào trong tháng ${month}.</div>`
-                    : shown.map(f => {
-                        const cust = f.customerId ? appState.customers.find(c => c.id === f.customerId) : null;
-                        const fundLabel = f.fundAccount === 'MB_BANK'
-                            ? '<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-bold">MB Bank</span>'
-                            : f.fundAccount === 'OTHER_BANK'
-                                ? '<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px] font-bold">NH Khác</span>'
-                                : '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">Tiền mặt</span>';
-                        return `
-                            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-xs">
-                                <div>
-                                    <div class="font-bold text-slate-900">${f.title} ${fundLabel}</div>
-                                    <div class="text-[11px] text-slate-500">${formatDate(f.date)} • <span class="font-semibold">${f.category}</span>${cust ? ` • KH: <strong onclick="openCustomerDebtModal('${cust.id}')" class="cursor-pointer text-blue-700 hover:underline">${cust.name}</strong>` : ''}</div>
-                                </div>
-                                <div class="flex items-center gap-2.5 shrink-0">
-                                    <span class="font-extrabold ${f.type === 'INCOME' ? 'text-emerald-700' : 'text-rose-600'}">${f.type === 'INCOME' ? '+' : '-'}${formatSensitiveVND(f.amount)}</span>
-                                    <button type="button" onclick="editFinanceRecordV105('${f.id}')" title="Sửa khoản Thu/Chi này" class="text-slate-400 hover:text-blue-600"><i class="fa-solid fa-pen-to-square"></i></button>
-                                    <button type="button" onclick="deleteFinanceRecord('${f.id}')" title="Xóa khoản Thu/Chi này" class="text-slate-400 hover:text-rose-600"><i class="fa-solid fa-trash"></i></button>
-                                </div>
-                            </div>
-                        `;
-                    }).join('');
+                    ? `<div class="py-10 text-center text-xs text-slate-400">Chưa có phiếu thu/chi nào khớp bộ lọc${showAllMonths ? '' : ' trong tháng ' + month}.</div>`
+                    : `
+                        <table class="w-full text-left border-collapse text-xs min-w-[680px]">
+                            <thead class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase text-slate-500 sticky top-0 z-10">
+                                <tr>
+                                    <th class="py-2.5 px-3">Ngày / Mã</th>
+                                    <th class="py-2.5 px-3">Loại & Nhóm</th>
+                                    <th class="py-2.5 px-3">Nội Dung / Diễn Giải</th>
+                                    <th class="py-2.5 px-3 text-center">Quỹ</th>
+                                    <th class="py-2.5 px-3 text-right">Thu (+)</th>
+                                    <th class="py-2.5 px-3 text-right">Chi (−)</th>
+                                    <th class="py-2.5 px-3 text-center w-16">Sửa/Xóa</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                ${shown.map(f => {
+                                    const cust = f.customerId ? appState.customers.find(c => c.id === f.customerId) : null;
+                                    const isInc = f.type === 'INCOME';
+                                    const isTr = f.type === 'TRANSFER';
+                                    const typeBadge = isTr
+                                        ? '<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[9px] font-extrabold">CHUYỂN QUỸ</span>'
+                                        : isInc
+                                            ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-extrabold">THU</span>'
+                                            : '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[9px] font-extrabold">CHI</span>';
+                                    const fundCell = isTr
+                                        ? `${fundText(f.fundAccount)} <span class="text-slate-400">→</span> ${fundText(f.toFundAccount || 'MB_BANK')}`
+                                        : fundText(f.fundAccount);
+                                    return `
+                                        <tr class="hover:bg-slate-50/80 transition ${window._editingFinId === f.id ? 'bg-blue-50/70' : ''}">
+                                            <td class="py-2.5 px-3 whitespace-nowrap">
+                                                <div class="font-bold text-slate-800">${formatDate(f.date)}</div>
+                                                <div class="text-[10px] font-mono-code text-slate-400">${f.id}</div>
+                                            </td>
+                                            <td class="py-2.5 px-3">
+                                                <div>${typeBadge}</div>
+                                                <div class="text-[11px] font-semibold text-slate-600 mt-0.5">${f.category || (isTr ? 'Chuyển quỹ nội bộ' : 'Khác')}</div>
+                                            </td>
+                                            <td class="py-2.5 px-3">
+                                                <div class="font-bold text-slate-900">${f.title}</div>
+                                                ${cust ? `<div class="text-[10px] text-slate-500 mt-0.5">KH: <strong onclick="openCustomerDebtModal('${cust.id}')" class="cursor-pointer text-blue-700 hover:underline">${cust.name}</strong></div>` : ''}
+                                            </td>
+                                            <td class="py-2.5 px-3 text-center whitespace-nowrap">${fundCell}</td>
+                                            <td class="py-2.5 px-3 text-right font-extrabold text-emerald-700 whitespace-nowrap">${isInc ? '+' + formatSensitiveVND(f.amount) : (isTr ? '<span class="text-blue-600 font-bold">' + formatSensitiveVND(f.amount) + '</span>' : '<span class="text-slate-300">—</span>')}</td>
+                                            <td class="py-2.5 px-3 text-right font-extrabold text-rose-600 whitespace-nowrap">${!isInc && !isTr ? '-' + formatSensitiveVND(f.amount) : '<span class="text-slate-300">—</span>'}</td>
+                                            <td class="py-2.5 px-3 text-center whitespace-nowrap">
+                                                <button type="button" onclick="editFinanceRecordV105('${f.id}')" title="Nạp lên form để sửa" class="p-1 text-slate-400 hover:text-blue-600"><i class="fa-solid fa-pen-to-square"></i></button>
+                                                <button type="button" onclick="deleteFinanceRecord('${f.id}')" title="Xóa phiếu này" class="p-1 text-slate-400 hover:text-rose-600"><i class="fa-solid fa-trash"></i></button>
+                                            </td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                            <tfoot class="bg-slate-900 text-white font-extrabold text-xs sticky bottom-0">
+                                <tr>
+                                    <td colspan="4" class="py-2.5 px-3 text-right uppercase text-[10px] tracking-wide text-slate-300">Tổng cộng theo bộ lọc (Chênh lệch Thu − Chi: <span class="${diffInOut >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${diffInOut >= 0 ? '+' : ''}${formatSensitiveVND(diffInOut)}</span>)</td>
+                                    <td class="py-2.5 px-3 text-right text-emerald-400 whitespace-nowrap">+${formatSensitiveVND(sumIn)}</td>
+                                    <td class="py-2.5 px-3 text-right text-rose-400 whitespace-nowrap">-${formatSensitiveVND(sumOut)}</td>
+                                    <td></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    `;
             }
         }
 
         function addFinanceRecord() {
             const type = document.getElementById('fin-type').value;
             const fundAccount = document.getElementById('fin-fund-account')?.value || 'CASH';
-            const category = document.getElementById('fin-category').value;
+            const toFundAccount = type === 'TRANSFER' ? (document.getElementById('fin-to-fund-account')?.value || 'MB_BANK') : null;
+            const category = type === 'TRANSFER' ? 'Chuyển quỹ nội bộ' : (document.getElementById('fin-category').value || 'Khác');
             const title = (document.getElementById('fin-title').value || '').trim();
             const amount = parseMoney(document.getElementById('fin-amount').value);
             const date = document.getElementById('fin-date').value || getTodayStr();
-            const customerId = document.getElementById('fin-customer-select')?.value || null;
+            const customerId = type === 'TRANSFER' ? null : (document.getElementById('fin-customer-select')?.value || null);
             if (!title || amount <= 0) {
                 showToast('Vui lòng nhập nội dung và số tiền hợp lệ!', 'error');
                 return;
             }
-            appState.financeRecords.unshift({
-                id: 'FIN-' + Date.now().toString().slice(-5),
-                type, fundAccount, category, title, amount, date, customerId
-            });
-            appendAuditLog(
-                type === 'INCOME' ? 'Tạo phiếu thu' : 'Tạo phiếu chi',
-                title,
-                `${formatVND(amount)} • Quỹ: ${fundAccount === 'CASH' ? 'Tiền mặt' : fundAccount === 'MB_BANK' ? 'MB Bank' : 'NH khác'}`
-            );
+            if (type === 'TRANSFER' && fundAccount === toFundAccount) {
+                showToast('Quỹ nguồn và Quỹ nhận không được trùng nhau!', 'error');
+                return;
+            }
+            if (window._editingFinId) {
+                const idx = appState.financeRecords.findIndex(x => x.id === window._editingFinId);
+                if (idx !== -1) {
+                    appState.financeRecords[idx] = { ...appState.financeRecords[idx], type, fundAccount, toFundAccount, category, title, amount, date, customerId };
+                    appendAuditLog('Sửa phiếu thu/chi', title, `${formatVND(amount)} (${formatDate(date)})`);
+                }
+                cancelEditFinanceRecord(true);
+                showToast('Đã cập nhật phiếu thu/chi!');
+            } else {
+                appState.financeRecords.unshift({
+                    id: (type === 'INCOME' ? 'PT-' : type === 'TRANSFER' ? 'CQ-' : 'PC-') + Date.now().toString().slice(-5),
+                    type, fundAccount, toFundAccount, category, title, amount, date, customerId
+                });
+                appendAuditLog(
+                    type === 'INCOME' ? 'Tạo phiếu thu' : type === 'TRANSFER' ? 'Chuyển quỹ nội bộ' : 'Tạo phiếu chi',
+                    title,
+                    `${formatVND(amount)} • Quỹ: ${fundAccount === 'CASH' ? 'Tiền mặt' : fundAccount === 'MB_BANK' ? 'MB Bank' : 'NH khác'}`
+                );
+                showToast(type === 'TRANSFER' ? 'Đã ghi nhận chuyển quỹ nội bộ!' : 'Đã lưu phiếu thu/chi!');
+            }
             document.getElementById('fin-title').value = '';
             document.getElementById('fin-amount').value = '0';
             saveState();
             renderFinanceTab();
             renderDashboard();
+            if (typeof renderProfitChart === 'function') renderProfitChart();
+            if (typeof window.renderPnl3TierReportV92 === 'function') window.renderPnl3TierReportV92();
             if (window.LCLAutoDraft) window.LCLAutoDraft.clear('FINANCE_DRAFT');
-            showToast('Đã lưu phiếu thu/chi!');
         }
 
         function deleteFinanceRecord(id) {
