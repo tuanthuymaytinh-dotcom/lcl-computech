@@ -4711,8 +4711,9 @@
                 document.getElementById('direct-open-reason-input')?.focus();
                 return;
             }
-            const newRecv = parseMoneyInput(document.getElementById('direct-open-recv-input')?.value || '0');
-            const newPay = parseMoneyInput(document.getElementById('direct-open-pay-input')?.value || '0');
+            const safeParseMoney = (v) => (typeof parseMoneyInput === 'function' ? parseMoneyInput(v) : (Number(String(v || '0').replace(/[^0-9]/g, '')) || 0));
+            const newRecv = safeParseMoney(document.getElementById('direct-open-recv-input')?.value || '0');
+            const newPay = safeParseMoney(document.getElementById('direct-open-pay-input')?.value || '0');
             if (!confirm(`Xác nhận cập nhật DƯ NỢ ĐẦU KỲ?\n• KH nợ LCL: ${formatDots(oldRecv)} đ → ${formatDots(newRecv)} đ\n• LCL nợ NCC: ${formatDots(oldPay)} đ → ${formatDots(newPay)} đ\n• Lý do: ${rs}`)) return;
             saveDirectOpeningDebt(partnerId);
             if (Array.isArray(appState.auditLogs)) {
