@@ -5156,10 +5156,11 @@
                 .filter(sp => {
                     if (sp.supplierId !== partner.id) return false;
                     if (sp.appliedToItems) return false;
+                    if (sp.mode === 'GENERAL_LEDGER') return true;
                     const batchStr = String(sp.batchCode || sp.batchCodes || '').trim();
                     const noteStr = String(sp.note || '').toLowerCase();
                     if (batchStr.includes('PN-') || batchStr.includes('X0')) return false;
-                    return (batchStr === 'OPENING' || noteStr.includes('đầu kỳ') || !batchStr);
+                    return (batchStr === 'OPENING' || noteStr.includes('đầu kỳ') || batchStr.includes('công nợ chung') || !batchStr);
                 })
                 .reduce((s, sp) => s + (Math.max(0, Number(sp.amount) || 0)), 0);
             const openingPayable = Math.max(0, Number(partner.openingPayableDebt) || 0);
@@ -5417,32 +5418,31 @@
             const paidBatchCodes = new Set();
             const allocations = [];
 
-            // 1. Ưu tiên gạch trừ Dư nợ đầu kỳ NCC trước (trừ khi chỉ định tích chọn riêng phiếu nhập mới)
-            const openPay = Math.max(0, Number(p.openingPayableDebt) || 0);
-            if (openPay > 0 && remPool > 0 && !(mode === 'BATCH' && selectedSupplierDebtBatches.size > 0)) {
-                const payOpen = Math.min(openPay, remPool);
-                p.openingPayableDebt = Math.max(0, openPay - payOpen);
-                remPool -= payOpen;
-                paidBatchCodes.add('Dư nợ đầu kỳ');
+            const isExplicitBatch = (mode === 'BATCH' && selectedSupplierDebtBatches.size > 0);
+            if (isExplicitBatch) {
+                // Chỉ cấn trừ đích danh các phiếu người dùng CHỦ ĐỘNG tích chọn
+                targetBatches.forEach(b => {
+                    if (remPool <= 0) return;
+                    b.items.forEach(it => {
+                        if (remPool <= 0) return;
+                        const debtOnItem = getItemImportDebtAmount(it);
+                        if (debtOnItem > 0) {
+                            const applyAmt = Math.min(debtOnItem, remPool);
+                            it.importPaidAmount = getItemImportPaidAmount(it) + applyAmt;
+                            syncItemImportPaidFlag(it);
+                            remPool -= applyAmt;
+                            allocations.push({ itemId: it.id, amount: applyAmt });
+                            paidBatchCodes.add(b.batchCode);
+                        }
+                    });
+                });
+            } else {
+                // Chuẩn kế toán: Thanh toán công nợ chung — GIỮ NGUYÊN số dư đầu kỳ & không tự gạch xóa phiếu cũ
+                remPool = 0;
+                paidBatchCodes.add('Thanh toán công nợ chung');
             }
 
-            targetBatches.forEach(b => {
-                if (remPool <= 0) return;
-                b.items.forEach(it => {
-                    if (remPool <= 0) return;
-                    const debtOnItem = getItemImportDebtAmount(it);
-                    if (debtOnItem > 0) {
-                        const applyAmt = Math.min(debtOnItem, remPool);
-                        it.importPaidAmount = getItemImportPaidAmount(it) + applyAmt;
-                        syncItemImportPaidFlag(it);
-                        remPool -= applyAmt;
-                        allocations.push({ itemId: it.id, amount: applyAmt });
-                        paidBatchCodes.add(b.batchCode);
-                    }
-                });
-            });
-
-            const actualApplied = payAmt - remPool;
+            const actualApplied = isExplicitBatch ? (payAmt - remPool) : payAmt;
             if (actualApplied <= 0) {
                 showToast('Không tìm thấy khoản nợ hợp lệ để gạch trừ!', 'warning');
                 return;
@@ -5456,7 +5456,7 @@
                 supplierId: partnerId,
                 amount: actualApplied,
                 method: payMethod,
-                mode: (mode === 'BATCH' && selectedSupplierDebtBatches.size > 0) ? 'BY_BATCH' : 'CUSTOM_FIFO',
+                mode: isExplicitBatch ? 'BY_BATCH' : 'GENERAL_LEDGER',
                 batchCodes: batchArr,
                 allocations,
                 note: payNote || (batchArr.length ? `${payMethod} — Phiếu ${batchArr.join(', ')}` : `${payMethod} — Trả công nợ NCC`)
@@ -6282,6 +6282,94 @@
             if (importBatches.length > 0 || paymentHistory.length > 0) {
                 html += `
                     <div class="space-y-2">
+                        ${(() => {
+                            const ledgerRows = [];
+                            const openBal = Math.max(0, Number(st.openingPayable) || 0);
+                            importBatches.forEach(b => {
+                                ledgerRows.push({
+                                    date: b.supplierInvoiceDate || b.importDate || '',
+                                    sortKey: (b.supplierInvoiceDate || b.importDate || '') + '_1_' + b.batchCode,
+                                    code: b.batchCode,
+                                    type: 'IMPORT',
+                                    desc: `Nhập hàng (${b.distinctModels} mã • ${b.totalQty} SP)`,
+                                    debtIn: Number(b.totalAmount) || 0,
+                                    paidOut: 0
+                                });
+                            });
+                            paymentHistory.forEach(sp => {
+                                ledgerRows.push({
+                                    date: sp.date || '',
+                                    sortKey: (sp.date || '') + '_2_' + (sp.id || ''),
+                                    code: sp.id || 'TTNCC',
+                                    type: 'PAY',
+                                    desc: sp.note || sp.method || 'Thanh toán công nợ NCC',
+                                    debtIn: 0,
+                                    paidOut: Number(sp.amount) || 0
+                                });
+                            });
+                            (appState.supplierReturns || []).filter(r => r.supplierId === p.id).forEach(r => {
+                                const rAmt = Number(r.totalAmount || r.refundAmount || 0);
+                                if (rAmt > 0) {
+                                    ledgerRows.push({
+                                        date: r.date || '',
+                                        sortKey: (r.date || '') + '_3_' + (r.id || ''),
+                                        code: r.code || r.id || 'TH-NCC',
+                                        type: 'RETURN',
+                                        desc: `Trả hàng NCC (trừ công nợ)`,
+                                        debtIn: 0,
+                                        paidOut: rAmt
+                                    });
+                                }
+                            });
+                            ledgerRows.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+                            let runBal = openBal;
+                            const computedRows = ledgerRows.map(r => {
+                                runBal = runBal + r.debtIn - r.paidOut;
+                                return { ...r, balanceAfter: runBal };
+                            });
+                            return `
+                            <div class="mb-4 space-y-1.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <h4 class="font-extrabold text-slate-900">📘 Sổ Chi Tiết Công Nợ Lũy Kế (Đối chiếu 1–1 theo ngày)</h4>
+                                    <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">Giữ nguyên Dư nợ đầu kỳ • Không tự gạch phiếu cũ</span>
+                                </div>
+                                <div class="overflow-x-auto border border-amber-300 rounded-xl bg-white">
+                                    <table class="w-full text-left border-collapse text-xs">
+                                        <thead class="bg-amber-50 border-b border-amber-200 text-[10px] uppercase text-amber-900">
+                                            <tr>
+                                                <th class="py-2 px-3">Ngày</th>
+                                                <th class="py-2 px-3">Mã Phiếu</th>
+                                                <th class="py-2 px-3">Nội Dung</th>
+                                                <th class="py-2 px-3 text-right">Phát Sinh Nợ (+)</th>
+                                                <th class="py-2 px-3 text-right">Thanh Toán / Trả (-)</th>
+                                                <th class="py-2 px-3 text-right">Tồn Nợ Sau Phiếu</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-slate-100">
+                                            <tr class="bg-slate-50 font-bold text-slate-800">
+                                                <td class="py-1.5 px-3">—</td>
+                                                <td class="py-1.5 px-3 font-mono-code">ĐẦU KỲ</td>
+                                                <td class="py-1.5 px-3">Số dư nợ đầu kỳ (cố định, không bị xóa khi trả tiền)</td>
+                                                <td class="py-1.5 px-3 text-right">—</td>
+                                                <td class="py-1.5 px-3 text-right">—</td>
+                                                <td class="py-1.5 px-3 text-right font-extrabold text-amber-900">${formatSensitiveVND(openBal)}</td>
+                                            </tr>
+                                            ${computedRows.map(r => `
+                                                <tr class="hover:bg-amber-50/40">
+                                                    <td class="py-1.5 px-3 whitespace-nowrap font-semibold text-slate-700">${formatDate(r.date)}</td>
+                                                    <td class="py-1.5 px-3 whitespace-nowrap font-mono-code font-bold ${r.type === 'IMPORT' ? 'text-indigo-700' : r.type === 'PAY' ? 'text-emerald-700' : 'text-amber-700'}">${r.code}</td>
+                                                    <td class="py-1.5 px-3 text-slate-700">${r.desc}</td>
+                                                    <td class="py-1.5 px-3 text-right whitespace-nowrap font-bold text-rose-600">${r.debtIn > 0 ? formatSensitiveVND(r.debtIn) : '—'}</td>
+                                                    <td class="py-1.5 px-3 text-right whitespace-nowrap font-bold text-emerald-700">${r.paidOut > 0 ? formatSensitiveVND(r.paidOut) : '—'}</td>
+                                                    <td class="py-1.5 px-3 text-right whitespace-nowrap font-extrabold text-slate-900">${formatSensitiveVND(r.balanceAfter)}</td>
+                                                </tr>
+                                            `).join('')}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                            `;
+                        })()}
                         <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-1.5 pb-1.5 border-b border-slate-200">
                                 <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
