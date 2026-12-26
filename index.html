@@ -4048,7 +4048,7 @@
                     ? `<span class="text-indigo-700">${label}</span>`
                     : `<button type="button" onclick="goBackModalTo('${mid}')" class="hover:text-indigo-700 hover:underline">${label}</button>`;
             }).join(' <span class="text-slate-400">›</span> ');
-            bar.innerHTML = `<button type="button" onclick="closeTopModal()" class="px-2 py-0.5 rounded-lg bg-white border border-slate-300 hover:bg-indigo-50 text-slate-800 mr-1"><i class="fa-solid fa-arrow-left mr-1"></i>Quay lại</button>${trail}`;
+            bar.innerHTML = `${trail}`;
         }
 
         document.addEventListener('keydown', (e) => {
@@ -5147,12 +5147,17 @@
             const receivableDebt = Math.max(0, openingReceivable + (ordersBought - ordersPaidByCust));
 
             const suppliedItems = appState.items.filter(it => it.supplierId === partner.id && it.status !== 'RETURNED_SUPPLIER');
+            const returnedItems = appState.items.filter(it => it.supplierId === partner.id && it.status === 'RETURNED_SUPPLIER');
             const itemsSupplied = suppliedItems.reduce((s, it) => s + (Math.max(0, Number(it.importPrice) || 0)), 0);
+            const returnedToSuppTotal = returnedItems.reduce((s, it) => s + (Math.max(0, Number(it.importPrice) || 0)), 0);
             const itemsPaidToSupp = suppliedItems.reduce((s, it) => s + getItemImportPaidAmount(it), 0);
+            const directSuppPays = (Array.isArray(appState.supplierPayments) ? appState.supplierPayments : [])
+                .filter(sp => sp.supplierId === partner.id && !sp.appliedToItems && (sp.batchCode === 'OPENING' || sp.note?.toLowerCase().includes('đầu kỳ') || !sp.batchCode))
+                .reduce((s, sp) => s + (Math.max(0, Number(sp.amount) || 0)), 0);
             const openingPayable = Math.max(0, Number(partner.openingPayableDebt) || 0);
             const totalSupplied = itemsSupplied + openingPayable;
-            const totalPaidToSupp = itemsPaidToSupp;
-            const payableDebt = Math.max(0, openingPayable + (itemsSupplied - itemsPaidToSupp));
+            const totalPaidToSupp = itemsPaidToSupp + directSuppPays;
+            const payableDebt = Math.max(0, openingPayable + itemsSupplied - totalPaidToSupp);
 
             return {
                 orderCount: custOrders.length,
@@ -5161,6 +5166,8 @@
                 openingReceivable,
                 receivableDebt,
                 suppliedCount: suppliedItems.length,
+                itemsSupplied,
+                returnedToSuppTotal,
                 totalSupplied,
                 totalPaidToSupp,
                 openingPayable,
@@ -6179,7 +6186,7 @@
                                 <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200">
                                     <div class="text-[11px] font-bold text-amber-800">LCL Đang Nợ NCC (Phải Trả)</div>
                                     <div class="text-base font-extrabold text-amber-900 mt-1">${formatSensitiveVND(st.payableDebt)}</div>
-                                    <div class="text-[10px] text-amber-700 mt-0.5">Tổng nhập: ${formatSensitiveVND(st.totalSupplied)} • Đã trả: ${formatSensitiveVND(st.totalPaidToSupp)}</div>
+                                    <div class="text-[10px] text-amber-700 mt-0.5">Đầu kỳ: ${formatSensitiveVND(st.openingPayable)} • Nhập mới: ${formatSensitiveVND(st.itemsSupplied || (st.totalSupplied - st.openingPayable))} • Đã trả: ${formatSensitiveVND(st.totalPaidToSupp)}${(st.returnedToSuppTotal || 0) > 0 ? ` • Trả hàng: -${formatSensitiveVND(st.returnedToSuppTotal)}` : ''}</div>
                                 </div>
                             ` : ''}
                             ${isTwoWay ? `
