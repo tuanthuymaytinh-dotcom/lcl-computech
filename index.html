@@ -4714,17 +4714,55 @@
             const safeParseMoney = (v) => (typeof parseMoneyInput === 'function' ? parseMoneyInput(v) : (Number(String(v || '0').replace(/[^0-9]/g, '')) || 0));
             const newRecv = safeParseMoney(document.getElementById('direct-open-recv-input')?.value || '0');
             const newPay = safeParseMoney(document.getElementById('direct-open-pay-input')?.value || '0');
-            if (!confirm(`Xác nhận cập nhật DƯ NỢ ĐẦU KỲ?\n• KH nợ LCL: ${formatDots(oldRecv)} đ → ${formatDots(newRecv)} đ\n• LCL nợ NCC: ${formatDots(oldPay)} đ → ${formatDots(newPay)} đ\n• Lý do: ${rs}`)) return;
-            saveDirectOpeningDebt(partnerId);
-            if (Array.isArray(appState.auditLogs)) {
-                appState.auditLogs.unshift({
-                    id: 'LOG-' + Date.now(),
-                    time: new Date().toLocaleString('vi-VN'),
-                    action: 'Điều chỉnh Dư nợ đầu kỳ',
-                    detail: `Partner ${partnerId}: KH nợ ${formatDots(oldRecv)}→${formatDots(newRecv)}, Nợ NCC ${formatDots(oldPay)}→${formatDots(newPay)} | Lý do: ${rs}`
-                });
-                saveState();
-            }
+            let cm = document.getElementById('modal-confirm-open-debt-v113');
+            if (cm) cm.remove();
+            cm = document.createElement('div');
+            cm.id = 'modal-confirm-open-debt-v113';
+            cm.className = 'fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4';
+            cm.innerHTML = `
+                <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden">
+                    <div class="bg-amber-50 border-b border-amber-200 px-5 py-3.5 flex items-center justify-between">
+                        <h3 class="font-extrabold text-amber-900 text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-shield-halved text-amber-600"></i> Xác nhận cập nhật Dư nợ đầu kỳ
+                        </h3>
+                        <button type="button" onclick="document.getElementById('modal-confirm-open-debt-v113')?.remove()" class="text-slate-400 hover:text-slate-700 font-bold"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <div class="p-5 space-y-2.5 text-xs text-slate-700">
+                        <div class="flex justify-between p-2.5 rounded-xl bg-blue-50 border border-blue-100">
+                            <span class="font-bold text-blue-900">KH nợ LCL:</span>
+                            <span class="font-extrabold text-blue-700">${formatDots(oldRecv)} ₫ → ${formatDots(newRecv)} ₫</span>
+                        </div>
+                        <div class="flex justify-between p-2.5 rounded-xl bg-rose-50 border border-rose-100">
+                            <span class="font-bold text-rose-900">LCL nợ NCC:</span>
+                            <span class="font-extrabold text-rose-700">${formatDots(oldPay)} ₫ → ${formatDots(newPay)} ₫</span>
+                        </div>
+                        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                            <div class="text-[10px] font-bold uppercase text-slate-500 mb-0.5">Lý do điều chỉnh</div>
+                            <div class="font-semibold text-slate-800">${rs}</div>
+                        </div>
+                    </div>
+                    <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+                        <button type="button" onclick="document.getElementById('modal-confirm-open-debt-v113')?.remove()" class="px-4 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs">Hủy bỏ</button>
+                        <button type="button" id="btn-confirm-open-debt-yes-v113" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs shadow-sm">
+                            <i class="fa-solid fa-check mr-1"></i> Xác Nhận Lưu
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(cm);
+            document.getElementById('btn-confirm-open-debt-yes-v113')?.addEventListener('click', () => {
+                cm.remove();
+                saveDirectOpeningDebt(partnerId);
+                if (Array.isArray(appState.auditLogs)) {
+                    appState.auditLogs.unshift({
+                        id: 'LOG-' + Date.now(),
+                        time: new Date().toLocaleString('vi-VN'),
+                        action: 'Điều chỉnh Dư nợ đầu kỳ',
+                        detail: `Partner ${partnerId}: KH nợ ${formatDots(oldRecv)}→${formatDots(newRecv)}, Nợ NCC ${formatDots(oldPay)}→${formatDots(newPay)} | Lý do: ${rs}`
+                    });
+                    saveState();
+                }
+            });
         };
 
         window.editSupplierReturnPrompt = (returnId, supplierId) => {
@@ -5152,22 +5190,18 @@
             const returnedItems = appState.items.filter(it => it.supplierId === partner.id && it.status === 'RETURNED_SUPPLIER');
             const itemsSupplied = suppliedItems.reduce((s, it) => s + (Math.max(0, Number(it.importPrice) || 0)), 0);
             const returnedToSuppTotal = returnedItems.reduce((s, it) => s + (Math.max(0, Number(it.importPrice) || 0)), 0);
-            const itemsPaidToSupp = suppliedItems.reduce((s, it) => s + getItemImportPaidAmount(it), 0);
-            const directSuppPays = (Array.isArray(appState.supplierPayments) ? appState.supplierPayments : [])
-                .filter(sp => {
-                    if (sp.supplierId !== partner.id) return false;
-                    if (sp.appliedToItems) return false;
-                    if (sp.mode === 'GENERAL_LEDGER') return true;
-                    const batchStr = String(sp.batchCode || sp.batchCodes || '').trim();
-                    const noteStr = String(sp.note || '').toLowerCase();
-                    if (batchStr.includes('PN-') || batchStr.includes('X0')) return false;
-                    return (batchStr === 'OPENING' || noteStr.includes('đầu kỳ') || batchStr.includes('công nợ chung') || !batchStr);
-                })
+            const suppPaySum = (Array.isArray(appState.supplierPayments) ? appState.supplierPayments : [])
+                .filter(sp => sp.supplierId === partner.id)
                 .reduce((s, sp) => s + (Math.max(0, Number(sp.amount) || 0)), 0);
+            const suppRetSum = (Array.isArray(appState.supplierReturns) ? appState.supplierReturns : [])
+                .filter(r => r.supplierId === partner.id)
+                .reduce((s, r) => s + (Math.max(0, Number(r.totalAmount || r.refundAmount || 0))), 0);
+            const itemsPaidToSupp = suppliedItems.reduce((s, it) => s + getItemImportPaidAmount(it), 0);
             const openingPayable = Math.max(0, Number(partner.openingPayableDebt) || 0);
             const totalSupplied = itemsSupplied + openingPayable;
-            const totalPaidToSupp = itemsPaidToSupp + directSuppPays;
-            const payableDebt = Math.max(0, openingPayable + itemsSupplied - totalPaidToSupp);
+            const totalPaidToSupp = suppPaySum > 0 ? suppPaySum : itemsPaidToSupp;
+            const totalReturnedDeduct = suppRetSum > 0 ? suppRetSum : returnedToSuppTotal;
+            const payableDebt = Math.max(0, openingPayable + itemsSupplied - totalPaidToSupp - totalReturnedDeduct);
 
             return {
                 orderCount: custOrders.length,
