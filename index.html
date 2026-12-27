@@ -4381,7 +4381,34 @@
                 if (noteEl) noteEl.value = o.note || '';
                 if (typeof salesCart !== 'undefined' && Array.isArray(salesCart)) {
                     salesCart.length = 0;
-                    (o.items || []).forEach(oi => salesCart.push({ ...oi }));
+                    const gMap = new Map();
+                    (o.items || []).forEach(oi => {
+                        const wVal = (oi.warrantyMonths !== undefined && oi.warrantyMonths !== null && oi.warrantyMonths !== '') ? Number(oi.warrantyMonths) : 12;
+                        const normName = (oi.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+                        const k = `${normName}__${Number(oi.price) || 0}__${wVal}__${(oi.note || '').trim()}__${oi.comboGroupId || ''}`;
+                        if (!gMap.has(k)) {
+                            gMap.set(k, {
+                                ...oi,
+                                groupKey: normName,
+                                qty: 0,
+                                maxQty: 0,
+                                warrantyMonths: wVal,
+                                specificUnitIds: []
+                            });
+                        }
+                        const g = gMap.get(k);
+                        g.qty += 1;
+                        if (oi.itemId && !g.specificUnitIds.includes(oi.itemId)) g.specificUnitIds.push(oi.itemId);
+                    });
+                    // Tính đúng maxQty = số lượng đang có trong đơn + số lượng AVAILABLE còn sẵn trong kho cùng tên
+                    gMap.forEach(g => {
+                        const extraAvail = (appState.items || []).filter(it =>
+                            it.status === 'AVAILABLE' &&
+                            (it.name || '').trim().toLowerCase().replace(/\s+/g, ' ') === g.groupKey
+                        ).length;
+                        g.maxQty = Math.max(g.qty, g.qty + extraAvail);
+                        salesCart.push(g);
+                    });
                     if (typeof renderSalesCart === 'function') renderSalesCart();
                     if (typeof recalcSalesCartTotals === 'function') recalcSalesCartTotals();
                 }
