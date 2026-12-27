@@ -4053,7 +4053,9 @@
 
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && modalNavStack.length > 0) {
+                if (e.defaultPrevented) return;
                 e.preventDefault();
+                e.stopPropagation();
                 closeTopModal();
             } else if (e.altKey && e.key === 'ArrowLeft' && modalNavStack.length > 0) {
                 e.preventDefault();
@@ -4232,8 +4234,11 @@
         });
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
+                if (e.defaultPrevented) return;
                 const m = document.getElementById('modal-stock-card-v92');
                 if (m && !m.classList.contains('hidden')) {
+                    e.preventDefault();
+                    e.stopPropagation();
                     m.classList.add('hidden');
                     m.classList.remove('flex');
                 }
@@ -4965,6 +4970,8 @@
         // Phím ESC đóng bảng thông báo trên cùng; phím Enter kích hoạt nút xác nhận chính trên bảng thông báo đang mở
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
+                if (e.defaultPrevented) return;
+                e.preventDefault();
                 closeTopModal();
                 return;
             }
@@ -9327,11 +9334,13 @@
                             ondragend="onSaleCartDragEnd(event)"
                             class="border-b border-slate-200/80 hover:bg-indigo-50/40 transition group">
                             <td class="py-1.5 px-1 text-center align-middle whitespace-nowrap select-none">
+                                <input type="checkbox" ${c._comboPick !== false ? 'checked' : ''} onchange="salesCart[${idx}]._comboPick = this.checked; updateSalesComboPreview();" title="Tích chọn để gom vào Bộ PC Combo (bỏ tích để tách lẻ)" class="w-3.5 h-3.5 accent-indigo-600 cursor-pointer mr-1 align-middle">
                                 <span title="Kéo thả để đổi thứ tự" class="cursor-grab text-slate-400 hover:text-indigo-600 mr-0.5"><i class="fa-solid fa-grip-vertical"></i></span>
                                 <span class="text-[11px] font-bold text-slate-500">${idx + 1}</span>
                             </td>
                             <td class="py-1.5 px-1.5 align-middle min-w-[150px]">
                                 <div class="font-bold text-slate-900 leading-tight text-[11px]">
+                                    ${c.comboGroupId ? `<span class="inline-block mr-1 px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[9px] font-extrabold">Combo</span>` : ''}
                                     ${c.name}
                                     ${c.serial && qty === 1
                                         ? `<span class="font-mono-code text-[10px] text-blue-700 font-normal">(${c.serial})</span>`
@@ -9462,6 +9471,11 @@
                 showToast('Giỏ hàng đang trống!', 'error');
                 return;
             }
+            const targetCart = salesCart.filter(c => c._comboPick !== false);
+            if (targetCart.length === 0) {
+                showToast('Vui lòng tích chọn ít nhất 1 sản phẩm để gom thành Combo!', 'error');
+                return;
+            }
             const title = (document.getElementById('sales-combo-title')?.value || '').trim() || 'Bộ PC LCL Trọn Gói';
             const comboPrice = Math.max(0, parseMoney(document.getElementById('sales-combo-total-price')?.value));
             if (comboPrice <= 0) {
@@ -9469,8 +9483,8 @@
                 return;
             }
 
-            // Tính giá vốn từng dòng để phân bổ doanh thu theo tỷ trọng giá vốn (Weighted Cost Allocation)
-            const lineCosts = salesCart.map(c => {
+            // Tính giá vốn từng dòng ĐƯỢC TÍCH CHỌN để phân bổ doanh thu theo tỷ trọng giá vốn (Weighted Cost Allocation)
+            const lineCosts = targetCart.map(c => {
                 const qty = Math.max(1, Number(c.qty) || 1);
                 if (Array.isArray(c.candidateIds) && c.candidateIds.length > 0) {
                     return c.candidateIds.slice(0, qty).reduce((s, id) => {
@@ -9482,19 +9496,19 @@
                 return (inv ? getItemTotalCost(inv) : 0) * qty;
             });
             const totalCost = lineCosts.reduce((s, x) => s + x, 0);
-            const fallbackTotal = salesCart.reduce((s, c) => s + (Math.max(1, Number(c.qty) || 1) * (Number(c.price) || 0)), 0) || salesCart.length;
+            const fallbackTotal = targetCart.reduce((s, c) => s + (Math.max(1, Number(c.qty) || 1) * (Number(c.price) || 0)), 0) || targetCart.length;
 
             const comboGroupId = 'CB-' + Date.now().toString().slice(-5);
-            const summaryParts = salesCart.map(c => `${c.name}${Math.max(1, Number(c.qty) || 1) > 1 ? ' x' + c.qty : ''}`);
+            const summaryParts = targetCart.map(c => `${c.name}${Math.max(1, Number(c.qty) || 1) > 1 ? ' x' + c.qty : ''}`);
             const comboSummary = summaryParts.join(' • ');
 
             let allocatedSum = 0;
-            salesCart.forEach((c, idx) => {
+            targetCart.forEach((c, idx) => {
                 const qty = Math.max(1, Number(c.qty) || 1);
                 const weight = totalCost > 0
                     ? (lineCosts[idx] / totalCost)
                     : ((qty * (Number(c.price) || 1)) / fallbackTotal);
-                let lineRev = (idx === salesCart.length - 1)
+                let lineRev = (idx === targetCart.length - 1)
                     ? Math.max(0, comboPrice - allocatedSum)
                     : Math.round(comboPrice * weight);
                 allocatedSum += lineRev;
@@ -9505,16 +9519,17 @@
                 c.comboSummary = comboSummary;
             });
 
-            // Điều chỉnh sai số làm tròn (nếu có) vào dòng cuối cùng có qty = 1 hoặc hiển thị đúng tổng
-            const checkSum = salesCart.reduce((s, c) => s + (Math.max(1, Number(c.qty) || 1) * (Number(c.price) || 0)), 0);
+            // Các dòng KHÔNG tích chọn giữ nguyên tách lẻ trên hóa đơn
+            const checkSum = targetCart.reduce((s, c) => s + (Math.max(1, Number(c.qty) || 1) * (Number(c.price) || 0)), 0);
             const diff = comboPrice - checkSum;
             if (diff !== 0) {
-                const singleIdx = salesCart.findIndex(c => Math.max(1, Number(c.qty) || 1) === 1);
-                if (singleIdx !== -1) salesCart[singleIdx].price = Math.max(0, salesCart[singleIdx].price + diff);
+                const singleIdx = targetCart.findIndex(c => Math.max(1, Number(c.qty) || 1) === 1);
+                if (singleIdx !== -1) targetCart[singleIdx].price = Math.max(0, targetCart[singleIdx].price + diff);
             }
 
+            const separateCount = salesCart.length - targetCart.length;
             renderSalesCart();
-            showToast(`Đã gom ${salesCart.length} dòng thành "${title}" — Tổng ${formatVND(comboPrice)} (đã phân bổ doanh thu theo tỷ trọng giá vốn)!`);
+            showToast(`Đã gom ${targetCart.length} dòng thành "${title}" (${formatVND(comboPrice)})${separateCount > 0 ? ` • Giữ tách lẻ ${separateCount} dòng` : ''}!`);
         }
 
         function ungroupSalesCombo() {
@@ -11727,7 +11742,7 @@
                 appState.financeRecords.unshift({
                     id: 'FIN-' + Date.now().toString().slice(-5),
                     type: 'EXPENSE',
-                    category: 'Chi phí phát sinh khác',
+                    category: 'Hoàn tiền đổi / trả hàng',
                     title: `Chi hoàn tiền khách ${cust?.name || 'Khách lẻ'} trả hàng đơn ${order.id}`,
                     amount: cashRefunded,
                     date: actionDate,
@@ -13509,8 +13524,14 @@
             const monthFin = showAllMonths
                 ? [...appState.financeRecords]
                 : appState.financeRecords.filter(f => (f.date || '').startsWith(month));
+            const isCustomerRefundFin = (f) => {
+                if (!f || f.type !== 'EXPENSE') return false;
+                const cat = String(f.category || '').toLowerCase();
+                const ttl = String(f.title || '').toLowerCase();
+                return cat.includes('hoàn tiền đổi') || ttl.includes('chi hoàn tiền khách');
+            };
             const extraIncome = monthFin.filter(f => f.type === 'INCOME').reduce((s, f) => s + (Number(f.amount) || 0), 0);
-            const totalExpense = monthFin.filter(f => f.type === 'EXPENSE').reduce((s, f) => s + (Number(f.amount) || 0), 0);
+            const totalExpense = monthFin.filter(f => f.type === 'EXPENSE' && !isCustomerRefundFin(f)).reduce((s, f) => s + (Number(f.amount) || 0), 0);
 
             let monthGross = 0;
             appState.orders.filter(o => showAllMonths || (o.date || '').startsWith(month)).forEach(o => {
@@ -13973,7 +13994,7 @@
 
             const matchedFin = (appState.financeRecords || []).filter(f => getPeriodBucketKey(f.date, currentReportPeriod) === bucketKey);
             const incomeRecs = matchedFin.filter(f => f.type !== 'EXPENSE');
-            const expenseRecs = matchedFin.filter(f => f.type === 'EXPENSE');
+            const expenseRecs = matchedFin.filter(f => f.type === 'EXPENSE' && !(String(f.category || '').toLowerCase().includes('hoàn tiền đổi') || String(f.title || '').toLowerCase().includes('chi hoàn tiền khách')));
             const totalOtherIncome = incomeRecs.reduce((s, f) => s + (Number(f.amount) || 0), 0);
             const totalExpense = expenseRecs.reduce((s, f) => s + (Number(f.amount) || 0), 0);
             const netProfitPeriod = totalProfit + totalOtherIncome - totalExpense;
