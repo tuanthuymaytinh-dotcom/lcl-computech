@@ -9484,7 +9484,7 @@
                 if (lineEl) lineEl.textContent = formatDots(targetQ * (Number(c.price) || 0));
             });
             // Sync visible qty inputs without re-rendering the whole table
-            document.querySelectorAll('#sales-cart-items input[type="number"][onchange*="'qty'"]').forEach((inp, idx) => {
+            document.querySelectorAll('#sales-cart-items input[type="number"][onchange*="qty"]').forEach((inp, idx) => {
                 if (salesCart[idx] && salesCart[idx]._comboPick !== false) {
                     inp.value = salesCart[idx].qty;
                 }
