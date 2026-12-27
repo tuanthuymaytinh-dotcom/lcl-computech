@@ -895,12 +895,16 @@
                                 </div>
                                 <div id="sales-combo-form" class="hidden space-y-2 pt-2 border-t border-indigo-200/70">
                                     <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                                        <div class="sm:col-span-7">
+                                        <div class="sm:col-span-6">
                                             <label class="block text-[10px] font-bold text-indigo-900 mb-0.5">Tên Bộ PC / Combo hiển thị trên hóa đơn *</label>
                                             <input id="sales-combo-title" type="text" value="Bộ PC LCL Trọn Gói" placeholder="VD: Bộ PC Văn Phòng i5 / 8GB / 256GB / Màn 24&quot;" class="w-full px-2.5 py-1.5 rounded-lg border border-indigo-300 bg-white font-bold text-slate-900">
                                         </div>
-                                        <div class="sm:col-span-5">
-                                            <label class="block text-[10px] font-bold text-red-700 mb-0.5">Giá bán trọn gói cả bộ (₫) *</label>
+                                        <div class="sm:col-span-2">
+                                            <label class="block text-[10px] font-bold text-indigo-900 mb-0.5">SL bộ</label>
+                                            <input id="sales-combo-qty" type="number" min="1" value="1" oninput="updateSalesComboPreview()" class="w-full px-2 py-1.5 rounded-lg border border-indigo-300 bg-white font-extrabold text-indigo-700 text-center">
+                                        </div>
+                                        <div class="sm:col-span-4">
+                                            <label class="block text-[10px] font-bold text-red-700 mb-0.5">Đơn giá 1 bộ (₫) *</label>
                                             <input id="sales-combo-total-price" type="text" value="0" oninput="formatMoneyInput(this); updateSalesComboPreview()" class="w-full px-2.5 py-1.5 rounded-lg border-2 border-red-300 bg-white font-black text-red-600 text-right">
                                         </div>
                                     </div>
@@ -6529,7 +6533,13 @@
                                         const debt = Math.max(0, (o.total || 0) - (o.paidAmount || 0));
                                         return `
                                             <tr>
-                                                <td class="py-2 px-3"><span onclick="openOrderDetailModal('${o.id}')" class="cursor-pointer font-mono-code font-bold text-blue-700 hover:underline">${o.id}</span><div class="text-[10px] text-slate-400 font-sans">${formatDate(o.date)}</div></td>
+                                                <td class="py-2 px-3">
+                                                    <button type="button" onclick="openInvoicePrintPreview('${o.id}')" title="Xem phiếu xuất bán hàng & giá bán" class="cursor-pointer font-mono-code font-bold text-blue-700 hover:text-blue-900 hover:underline flex items-center gap-1">
+                                                        <i class="fa-solid fa-file-invoice text-[10px]"></i>${o.id}
+                                                    </button>
+                                                    <div class="text-[10px] text-slate-400 font-sans mt-0.5">${formatDate(o.date)}</div>
+                                                    <button type="button" onclick="openOrderDetailModal('${o.id}')" title="Truy vấn nguồn nhập NCC / giá vốn" class="mt-0.5 text-[10px] font-semibold text-indigo-600 hover:underline">Nguồn nhập</button>
+                                                </td>
                                                 <td class="py-2 px-3 space-y-1">
                                                     ${(() => {
                                                         const orderRets = (appState.returns || []).filter(r => r.sourceOrderId === o.id);
@@ -6559,7 +6569,10 @@
                                                     <div class="font-bold ${debt > 0 ? 'text-rose-600' : 'text-emerald-600'}">${debt > 0 ? formatVND(debt) : 'Đã trả đủ'}</div>
                                                     ${((o.items || []).length === 0 && (appState.returns || []).some(r => r.sourceOrderId === o.id))
                                                         ? `<button type="button" onclick="printReturnReceipt('${(appState.returns || []).find(r => r.sourceOrderId === o.id).id}')" class="mt-1 px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[10px]">Đã trả (Xem phiếu)</button>`
-                                                        : `<button type="button" onclick="closeModal('modal-customer-debt'); openReturnExchangeForOrder('${o.id}')" class="mt-1 px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px]">Trả hàng đơn này</button>`}
+                                                        : `<div class="mt-1 flex items-center justify-end gap-1">
+                                                                <button type="button" onclick="openInvoicePrintPreview('${o.id}')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-900 text-white font-bold text-[10px]" title="Xem & In phiếu xuất bán">Xem phiếu</button>
+                                                                <button type="button" onclick="closeModal('modal-customer-debt'); openReturnExchangeForOrder('${o.id}')" class="px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px]">Trả hàng</button>
+                                                           </div>`}
                                                 </td>
                                             </tr>
                                         `;
@@ -9007,7 +9020,7 @@
                 .filter(it => it.status === 'AVAILABLE')
                 .sort((a, b) => (a.importDate || '').localeCompare(b.importDate || ''))
                 .forEach(it => {
-                    const gKey = `${(it.name || '').trim().toLowerCase()}__${Number(it.sellPrice) || 0}`;
+                    const gKey = (it.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
                     if (!groupMap.has(gKey)) {
                         groupMap.set(gKey, {
                             groupKey: gKey,
@@ -9044,21 +9057,21 @@
                     ? `<div class="py-8 text-center text-xs text-slate-400">Không còn sản phẩm phù hợp sẵn bán trong kho.</div>`
                     : allGroups.map((g, gIdx) => {
                         const it = g.sample;
-                        // Thống kê các lô giá nhập khác nhau trong cùng nhóm sản phẩm sẵn bán
+                        // Gộp các lô cùng Giá vốn thành 1 thẻ duy nhất (tránh rải nhiều thẻ vàng cùng giá vốn khác ngày)
                         const costLotsMap = new Map();
                         g.units.forEach(u => {
                             const cVal = getItemTotalCost(u);
-                            const lotKey = `${cVal}__${u.importDate || ''}`;
+                            const lotKey = `${cVal}`;
                             if (!costLotsMap.has(lotKey)) {
-                                costLotsMap.set(lotKey, { cost: cVal, importDate: u.importDate || '', count: 0 });
+                                costLotsMap.set(lotKey, { cost: cVal, count: 0 });
                             }
                             costLotsMap.get(lotKey).count += 1;
                         });
-                        const costLots = Array.from(costLotsMap.values());
+                        const costLots = Array.from(costLotsMap.values()).sort((a, b) => a.cost - b.cost);
                         const hasMultipleCostLots = costLots.length > 1;
                         const lotsBadgeHtml = isMaskedMode()
                             ? ''
-                            : costLots.map(lt => `<span class="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 font-semibold text-[10px]">Vốn ${formatDots(lt.cost)}đ (SL ${lt.count}${lt.importDate ? ' • ' + formatDate(lt.importDate).slice(0,5) : ''})</span>`).join(' ');
+                            : costLots.map(lt => `<span class="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 font-semibold text-[10px]">Vốn ${formatDots(lt.cost)}đ (SL ${lt.count})</span>`).join(' ');
 
                         const serialHint = g.remQty > 1
                             ? `Gồm ${g.remQty} chiếc sẵn kho`
@@ -9455,15 +9468,22 @@
         function updateSalesComboPreview() {
             const el = document.getElementById('sales-combo-margin-preview');
             if (!el) return;
-            const comboPrice = Math.max(0, parseMoney(document.getElementById('sales-combo-total-price')?.value));
+            const comboQty = Math.max(1, parseInt(document.getElementById('sales-combo-qty')?.value, 10) || 1);
+            const comboUnitPrice = Math.max(0, parseMoney(document.getElementById('sales-combo-total-price')?.value));
+            const comboPrice = comboUnitPrice * comboQty;
             if (isMaskedMode()) {
-                el.innerHTML = `Giá bán trọn gói: <strong class="text-red-600">${formatVND(comboPrice)}</strong> • <em>(Giá vốn & lãi chỉ hiển thị cho Quản trị)</em>`;
+                el.innerHTML = `Tổng Combo (${comboQty} bộ × ${formatDots(comboUnitPrice)}đ): <strong class="text-red-600">${formatVND(comboPrice)}</strong> • <em>(Giá vốn & lãi chỉ hiển thị cho Quản trị)</em>`;
                 return;
             }
-            const totalCost = getSalesCartEstimatedCost();
+            const targetCart = salesCart.filter(c => c._comboPick !== false);
+            const totalCost = targetCart.reduce((s, c) => {
+                const qty = Math.max(1, Number(c.qty) || 1);
+                const inv = appState.items.find(i => i.id === c.itemId);
+                return s + (inv ? getItemTotalCost(inv) * qty : 0);
+            }, 0);
             const profit = comboPrice - totalCost;
             const margin = comboPrice > 0 ? ((profit / comboPrice) * 100).toFixed(1) : '0.0';
-            el.innerHTML = `Giá vốn gốc cả bộ: <strong>${formatVND(totalCost)}</strong> • Lãi gộp dự kiến: <strong class="${profit >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${profit >= 0 ? '+' : ''}${formatVND(profit)} (${margin}%)</strong> <span class="text-slate-500">• Doanh thu sẽ tự phân bổ theo tỷ trọng giá vốn</span>`;
+            el.innerHTML = `→ Tổng Combo (${comboQty} bộ × ${formatDots(comboUnitPrice)}đ): <strong class="text-red-600">${formatVND(comboPrice)}</strong> • Giá vốn: <strong>${formatVND(totalCost)}</strong> • Lãi gộp: <strong class="${profit >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${profit >= 0 ? '+' : ''}${formatVND(profit)} (${margin}%)</strong>`;
         }
 
         function applySalesComboMerge() {
@@ -9477,9 +9497,11 @@
                 return;
             }
             const title = (document.getElementById('sales-combo-title')?.value || '').trim() || 'Bộ PC LCL Trọn Gói';
-            const comboPrice = Math.max(0, parseMoney(document.getElementById('sales-combo-total-price')?.value));
+            const comboQty = Math.max(1, parseInt(document.getElementById('sales-combo-qty')?.value, 10) || 1);
+            const comboUnitPrice = Math.max(0, parseMoney(document.getElementById('sales-combo-total-price')?.value));
+            const comboPrice = comboUnitPrice * comboQty;
             if (comboPrice <= 0) {
-                showToast('Vui lòng nhập giá bán trọn gói cả bộ lớn hơn 0!', 'error');
+                showToast('Vui lòng nhập đơn giá 1 bộ lớn hơn 0!', 'error');
                 return;
             }
 
@@ -13913,15 +13935,32 @@
                     groupedModalItems.get(gKey).qty += 1;
                 });
 
-                const itemsHtml = Array.from(groupedModalItems.values()).map(g => `
-                    <div class="leading-snug">
-                        <span onclick="openItemTimelineModal('${g.itemId}')" class="cursor-pointer font-semibold text-slate-900 hover:text-blue-600">• ${g.name}</span>
-                        ${g.qty > 1
-                            ? `<span class="px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-800 font-extrabold text-[10px]">SL: ${g.qty}</span> <span class="text-[10px] font-bold text-slate-700">— ${formatVND(g.qty * g.price)} (${formatDots(g.price)}đ/SP)</span>`
-                            : `<span class="font-mono-code text-[10px] text-slate-500">(${g.serial || 'Không SN'})</span> <span class="text-[10px] font-bold text-slate-700">— ${formatVND(g.price)}</span>`
-                        }
-                    </div>
+                const itemRows = Array.from(groupedModalItems.values()).map(g => `
+                    <tr class="border-b border-slate-100 last:border-b-0">
+                        <td class="py-1 pr-2 text-slate-900 font-semibold leading-snug">
+                            <span onclick="openItemTimelineModal('${g.itemId}')" class="cursor-pointer hover:text-blue-600">${g.name}</span>
+                            ${g.qty === 1 && g.serial ? `<span class="ml-1 font-mono-code text-[10px] text-slate-400">(${g.serial})</span>` : ''}
+                        </td>
+                        <td class="py-1 px-1.5 text-center whitespace-nowrap">
+                            <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 font-extrabold text-[10px]">${g.qty}</span>
+                        </td>
+                        <td class="py-1 px-1.5 text-right whitespace-nowrap text-[10px] text-slate-500">${formatDots(g.price)}đ</td>
+                        <td class="py-1 pl-1.5 text-right whitespace-nowrap text-[11px] font-bold text-slate-800">${formatDots(g.qty * g.price)}đ</td>
+                    </tr>
                 `).join('');
+                const itemsHtml = groupedModalItems.size === 0 ? '' : `
+                    <table class="w-full text-left border-collapse text-[11px]">
+                        <thead>
+                            <tr class="text-[9px] uppercase text-slate-400 border-b border-slate-200">
+                                <th class="pb-1 pr-2 font-bold">Tên sản phẩm</th>
+                                <th class="pb-1 px-1.5 text-center font-bold">SL</th>
+                                <th class="pb-1 px-1.5 text-right font-bold">Đơn giá</th>
+                                <th class="pb-1 pl-1.5 text-right font-bold">Thành tiền</th>
+                            </tr>
+                        </thead>
+                        <tbody>${itemRows}</tbody>
+                    </table>
+                `;
 
                 const profit = (Number(o.total) || 0) - orderCost;
                 totalProfit += profit;
