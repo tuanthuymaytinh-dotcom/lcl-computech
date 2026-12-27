@@ -901,7 +901,7 @@
                                         </div>
                                         <div class="sm:col-span-2">
                                             <label class="block text-[10px] font-bold text-indigo-900 mb-0.5">SL bộ</label>
-                                            <input id="sales-combo-qty" type="number" min="1" value="1" oninput="updateSalesComboPreview()" class="w-full px-2 py-1.5 rounded-lg border border-indigo-300 bg-white font-extrabold text-indigo-700 text-center">
+                                            <input id="sales-combo-qty" type="number" min="1" value="1" oninput="syncComboPartQuantitiesFromComboQty(this.value)" class="w-full px-2 py-1.5 rounded-lg border border-indigo-300 bg-white font-extrabold text-indigo-700 text-center">
                                         </div>
                                         <div class="sm:col-span-4">
                                             <label class="block text-[10px] font-bold text-red-700 mb-0.5">Đơn giá 1 bộ (₫) *</label>
@@ -9284,8 +9284,14 @@
                 if (parsedQ > maxQ) {
                     showToast(`Trong kho chỉ còn tối đa ${maxQ} "${salesCart[idx].name}"!`, 'warning');
                 }
-                salesCart[idx].qty = Math.min(maxQ, parsedQ);
-                renderSalesTab();
+                const nextQ = Math.min(maxQ, parsedQ);
+                salesCart[idx].qty = nextQ;
+                const lineEl = document.getElementById(`sale-cart-line-total-${idx}`);
+                if (lineEl) {
+                    lineEl.textContent = formatDots(nextQ * (Number(salesCart[idx].price) || 0));
+                }
+                recalcSalesCartTotals(true);
+                if (typeof updateSalesComboPreview === 'function') updateSalesComboPreview();
                 return;
             }
             if (field === 'price') salesCart[idx].price = parseMoney(val);
@@ -9465,6 +9471,31 @@
             }
         }
 
+        function syncComboPartQuantitiesFromComboQty(rawVal) {
+            const comboQty = Math.max(1, parseInt(rawVal, 10) || 1);
+            let clamped = [];
+            salesCart.forEach((c, idx) => {
+                if (c._comboPick === false) return;
+                const maxQ = Math.max(1, Number(c.maxQty) || 1);
+                const targetQ = Math.min(maxQ, comboQty);
+                if (comboQty > maxQ) clamped.push(`${c.name} (tối đa ${maxQ})`);
+                c.qty = targetQ;
+                const lineEl = document.getElementById(`sale-cart-line-total-${idx}`);
+                if (lineEl) lineEl.textContent = formatDots(targetQ * (Number(c.price) || 0));
+            });
+            // Sync visible qty inputs without re-rendering the whole table
+            document.querySelectorAll('#sales-cart-items input[type="number"][onchange*="'qty'"]').forEach((inp, idx) => {
+                if (salesCart[idx] && salesCart[idx]._comboPick !== false) {
+                    inp.value = salesCart[idx].qty;
+                }
+            });
+            recalcSalesCartTotals(true);
+            updateSalesComboPreview();
+            if (clamped.length > 0 && typeof showToast === 'function') {
+                showToast(`Một số linh kiện không đủ ${comboQty} cái: ${clamped.slice(0, 2).join(', ')}`, 'warning');
+            }
+        }
+
         function updateSalesComboPreview() {
             const el = document.getElementById('sales-combo-margin-preview');
             if (!el) return;
@@ -9605,7 +9636,8 @@
                         .filter(i => i.status === 'AVAILABLE' && !alreadyPickedIds.has(i.id))
                         .filter(i => {
                             if (c.groupKey) {
-                                return `${(i.name || '').trim().toLowerCase()}__${Number(i.sellPrice) || 0}` === c.groupKey;
+                                const normName = (i.name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+                                return normName === c.groupKey || `${normName}__${Number(i.sellPrice) || 0}` === c.groupKey;
                             }
                             return i.id === c.itemId;
                         })
