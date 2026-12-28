@@ -4433,11 +4433,8 @@
                     el.addEventListener('click', (e) => {
                         if (e.target.closest('button, a, input, select, [onclick*="openCustomerDebtModal"], [onclick*="Debt"], [onclick*="edit"], [onclick*="delete"]')) return;
                         if (e.target.closest('button, a, input, select, textarea, label')) return;
-                        const nameEl = el.querySelector('.font-extrabold, .font-bold, h3, h4, td:nth-child(2)');
-                        const rawName = (nameEl?.innerText || '').split('\n')[0].trim();
-                        if (rawName && rawName.length > 1) {
-                            window.openStockCardModalV92(rawName);
-                        }
+                        // v120: Đã gỡ bỏ tự động mở đè bảng Thẻ Kho theo dòng chữ đầu tiên (tránh lấy nhầm tên danh mục thành 0 SP).
+                        return;
                     });
                 });
             };
@@ -7635,7 +7632,7 @@
 
             grp.units.forEach(u => {
                 if (isNoSerial(u.serial)) {
-                    const lotKey = `${u.importBatchCode || ''}__${u.importDate || ''}__${u.supplierId || ''}__${u.status}__${u.orderId || ''}`;
+                    const lotKey = `${getItemTotalCost(u)}__${u.supplierId || ''}__${u.status}__${u.orderId || ''}`;
                     if (!noSnLotMap.has(lotKey)) {
                         noSnLotMap.set(lotKey, {
                             isLot: true,
