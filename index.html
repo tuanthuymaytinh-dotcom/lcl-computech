@@ -4360,6 +4360,7 @@
                 if (!o) return _origEditOrder(orderId);
                 window._editingOrderIdV95 = o.id;
                 if (typeof switchTab === 'function') switchTab('sales');
+                setTimeout(() => { window.scrollTo({ top: 0, behavior: 'smooth' }); const mc = document.querySelector('main'); if (mc) mc.scrollTop = 0; }, 30);
                 const banner = document.getElementById('sales-edit-banner');
                 const idEl = document.getElementById('sales-edit-order-id');
                 if (banner && idEl) {
@@ -6552,55 +6553,96 @@
                         <div class="overflow-x-auto border border-slate-200 rounded-xl">
                             <table class="w-full text-left border-collapse text-xs">
                                 <thead class="bg-slate-50 border-b border-slate-200 text-[10px] uppercase text-slate-500">
-                                    <tr><th class="py-2 px-3">Mã Đơn</th><th class="py-2 px-3">Tóm Tắt Sản Phẩm</th><th class="py-2 px-3 text-right">Tổng Tiền</th><th class="py-2 px-3 text-right">Trạng Thái / Thao Tác</th></tr>
+                                    <tr>
+                                        <th class="py-2 px-3 w-32">Mã Đơn</th>
+                                        <th class="py-2 px-3">Sản Phẩm</th>
+                                        <th class="py-2 px-3 w-36 text-right">Tổng / Nợ</th>
+                                        <th class="py-2 px-3 w-48 text-right">Thao Tác</th>
+                                    </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-100">
                                     ${custOrders.map(o => {
                                         const debt = Math.max(0, (o.total || 0) - (o.paidAmount || 0));
+                                        const orderRets = (appState.returns || []).filter(r => r.sourceOrderId === o.id);
+                                        const isAllReturned = (o.items || []).length === 0 && orderRets.length > 0;
+                                        const gMap = new Map();
+                                        (o.items || []).forEach(oi => {
+                                            const k = `${(oi.name || '').trim()}|${Number(oi.price) || 0}|${oi.note || ''}`;
+                                            if (!gMap.has(k)) gMap.set(k, { name: oi.name, price: Number(oi.price) || 0, qty: 0, sampleId: oi.itemId, note: oi.note || '' });
+                                            gMap.get(k).qty += 1;
+                                        });
+                                        const groupedArr = Array.from(gMap.values());
+                                        const shortName = n => String(n || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+                                        let summaryHtml = '';
+                                        if (isAllReturned) {
+                                            summaryHtml = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px]"><i class="fa-solid fa-rotate-left"></i> Đã trả hàng (${orderRets.length} phiếu)</span>`;
+                                        } else if (groupedArr.length === 1) {
+                                            const g0 = groupedArr[0];
+                                            summaryHtml = `<span onclick="openItemTimelineModal('${g0.sampleId}')" class="cursor-pointer font-semibold text-slate-800 hover:text-blue-600">${shortName(g0.name)} <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 font-extrabold text-[10px]">SL: ${g0.qty}</span></span>`;
+                                        } else if (groupedArr.length > 1) {
+                                            const previewNames = groupedArr.slice(0, 2).map(g => shortName(g.name)).join(', ');
+                                            summaryHtml = `
+                                                <div class="flex flex-wrap items-center gap-1.5">
+                                                    <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 font-extrabold text-[10px] shrink-0">${groupedArr.length} loại SP</span>
+                                                    <span class="text-slate-600 truncate max-w-[230px]" title="${groupedArr.map(g => shortName(g.name)).join(', ')}">(${previewNames}${groupedArr.length > 2 ? '...' : ''})</span>
+                                                    <button type="button" onclick="toggleCustOrderDetailRow('${o.id}')" class="text-[10px] font-bold text-blue-700 hover:underline shrink-0">▾ Xem chi tiết</button>
+                                                </div>`;
+                                        } else {
+                                            summaryHtml = '<span class="text-slate-400">—</span>';
+                                        }
+                                        const detailHtml = isAllReturned
+                                            ? orderRets.map(r => `<div class="text-[11px] text-amber-900">Phiếu trả <span onclick="printReturnReceipt('${r.id}')" class="cursor-pointer font-mono-code font-bold text-indigo-700 hover:underline">${r.id}</span> (${formatDate(r.date)})</div>`).join('')
+                                            : `
+                                                <table class="w-full text-left border-collapse text-[11px]">
+                                                    <thead>
+                                                        <tr class="text-[9px] uppercase text-slate-400 border-b border-slate-200">
+                                                            <th class="pb-1 pr-2 font-bold">Tên sản phẩm</th>
+                                                            <th class="pb-1 px-2 text-center font-bold w-12">SL</th>
+                                                            <th class="pb-1 px-2 text-right font-bold w-24">Đơn giá</th>
+                                                            <th class="pb-1 pl-2 text-right font-bold w-28">Thành tiền</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        ${groupedArr.map(g => `
+                                                            <tr class="border-b border-slate-100 last:border-b-0">
+                                                                <td class="py-1 pr-2 text-slate-800 font-medium">
+                                                                    <span onclick="openItemTimelineModal('${g.sampleId}')" class="cursor-pointer hover:text-blue-600">${g.name}</span>
+                                                                    ${g.note ? `<span class="text-[10px] text-indigo-600 italic"> — ${g.note}</span>` : ''}
+                                                                </td>
+                                                                <td class="py-1 px-2 text-center font-bold text-indigo-800">${g.qty}</td>
+                                                                <td class="py-1 px-2 text-right text-slate-500 whitespace-nowrap">${formatDots(g.price)}đ</td>
+                                                                <td class="py-1 pl-2 text-right font-bold text-slate-900 whitespace-nowrap">${formatDots(g.qty * g.price)}đ</td>
+                                                            </tr>
+                                                        `).join('')}
+                                                    </tbody>
+                                                </table>`;
                                         return `
-                                            <tr>
-                                                <td class="py-2 px-3">
+                                            <tr class="hover:bg-slate-50 align-middle">
+                                                <td class="py-2.5 px-3 whitespace-nowrap">
                                                     <button type="button" onclick="openInvoicePrintPreview('${o.id}')" title="Xem phiếu xuất bán hàng & giá bán" class="cursor-pointer font-mono-code font-bold text-blue-700 hover:text-blue-900 hover:underline flex items-center gap-1">
                                                         <i class="fa-solid fa-file-invoice text-[10px]"></i>${o.id}
                                                     </button>
                                                     <div class="text-[10px] text-slate-400 font-sans mt-0.5">${formatDate(o.date)}</div>
                                                     <button type="button" onclick="openOrderDetailModal('${o.id}')" title="Truy vấn nguồn nhập NCC / giá vốn" class="mt-0.5 text-[10px] font-semibold text-indigo-600 hover:underline">Nguồn nhập</button>
                                                 </td>
-                                                <td class="py-2 px-3 space-y-1">
-                                                    ${(() => {
-                                                        const orderRets = (appState.returns || []).filter(r => r.sourceOrderId === o.id);
-                                                        if ((o.items || []).length === 0 && orderRets.length > 0) {
-                                                            return orderRets.map(r => {
-                                                                const rItems = (r.returnedItems || []).map(ri => `• ${ri.name} <span class="text-amber-800 font-semibold">(${formatDots(ri.soldPrice || ri.price || 0)}đ${Number(ri.fee) > 0 ? ', KH -' + formatDots(ri.fee) + 'đ' : ''})</span>`).join('<br>');
-                                                                return `<div class="p-1.5 rounded-lg bg-amber-50 border border-amber-200 text-[11px]"><div class="font-bold text-amber-900">Đã trả hàng ngày ${formatDate(r.date)} (<span onclick="printReturnReceipt('${r.id}')" class="cursor-pointer font-mono-code text-indigo-700 hover:underline">${r.id}</span>)</div><div class="text-slate-700">${rItems}</div></div>`;
-                                                            }).join('');
-                                                        }
-                                                        const gMap = new Map();
-                                                        (o.items || []).forEach(oi => {
-                                                            const k = `${(oi.name || '').trim()}|${Number(oi.price) || 0}|${oi.note || ''}`;
-                                                            if (!gMap.has(k)) gMap.set(k, { name: oi.name, price: Number(oi.price) || 0, qty: 0, sampleId: oi.itemId, note: oi.note || '' });
-                                                            gMap.get(k).qty += 1;
-                                                        });
-                                                        return Array.from(gMap.values()).map(g => `
-                                                            <div onclick="openItemTimelineModal('${g.sampleId}')" class="cursor-pointer hover:text-blue-600 font-semibold">
-                                                                • ${g.name} <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 font-extrabold text-[10px]">SL: ${g.qty}</span>
-                                                                <span class="text-slate-500 text-[10px]">× ${formatVND(g.price)}</span>
-                                                                ${g.note ? `<span class="text-[10px] text-slate-400">(${g.note})</span>` : ''}
-                                                            </div>
-                                                        `).join('');
-                                                    })()}
+                                                <td class="py-2.5 px-3 text-[11px]">${summaryHtml}</td>
+                                                <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                                                    <div class="font-extrabold text-slate-900">${formatVND(o.total)}</div>
+                                                    ${debt > 0
+                                                        ? `<span class="inline-block mt-0.5 px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-600 font-bold text-[10px]">Còn nợ: ${formatVND(debt)}</span>`
+                                                        : `<span class="inline-block mt-0.5 px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]">Đã trả đủ</span>`}
                                                 </td>
-                                                <td class="py-2 px-3 text-right font-bold">${formatVND(o.total)}</td>
-                                                <td class="py-2 px-3 text-right whitespace-nowrap">
-                                                    <div class="font-bold ${debt > 0 ? 'text-rose-600' : 'text-emerald-600'}">${debt > 0 ? formatVND(debt) : 'Đã trả đủ'}</div>
-                                                    ${((o.items || []).length === 0 && (appState.returns || []).some(r => r.sourceOrderId === o.id))
-                                                        ? `<button type="button" onclick="printReturnReceipt('${(appState.returns || []).find(r => r.sourceOrderId === o.id).id}')" class="mt-1 px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[10px]">Đã trả (Xem phiếu)</button>`
-                                                        : `<div class="mt-1 flex items-center justify-end gap-1">
-                                                                <button type="button" onclick="openInvoicePrintPreview('${o.id}')" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-900 text-white font-bold text-[10px]" title="Xem & In phiếu xuất bán">Xem phiếu</button>
-                                                                <button type="button" onclick="closeModal('modal-customer-debt'); openEditOrderModal('${o.id}')" class="px-2 py-0.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[10px]" title="Sửa đơn hàng này">Sửa phiếu</button>
-                                                                <button type="button" onclick="closeModal('modal-customer-debt'); openReturnExchangeForOrder('${o.id}')" class="px-2 py-0.5 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px]">Trả hàng</button>
+                                                <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                                                    ${isAllReturned
+                                                        ? `<button type="button" onclick="printReturnReceipt('${orderRets[0].id}')" class="px-2 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[10px]">Đã trả (Xem phiếu)</button>`
+                                                        : `<div class="inline-flex items-center justify-end gap-1">
+                                                                <button type="button" onclick="closeModal('modal-customer-debt'); openEditOrderModal('${o.id}')" class="px-2 py-1 rounded bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold text-[10px]" title="Sửa đơn hàng này">Sửa phiếu</button>
+                                                                <button type="button" onclick="closeModal('modal-customer-debt'); openReturnExchangeForOrder('${o.id}')" class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[10px]">Trả hàng</button>
                                                            </div>`}
                                                 </td>
+                                            </tr>
+                                            <tr id="cust-ord-detail-${o.id}" class="hidden bg-slate-50/70">
+                                                <td colspan="4" class="px-4 py-2.5 border-t border-dashed border-slate-200">${detailHtml}</td>
                                             </tr>
                                         `;
                                     }).join('')}
@@ -7428,7 +7470,7 @@
                                         </div>
                                     ` : it.status === 'AVAILABLE' ? `
                                         <div class="text-[10px] text-emerald-700 font-semibold pt-0.5 border-t border-slate-200/70">
-                                            <i class="fa-solid fa-warehouse mr-1"></i>Đang nằm tại kho LCL (Sẵn sàng bán)
+                                            <i class="fa-solid fa-warehouse mr-1"></i>Đang sẵn tại kho LCL
                                         </div>
                                     ` : ''}
                                 </div>
@@ -9802,6 +9844,10 @@
             renderSalesOrdersTable();
         }
 
+        function toggleCustOrderDetailRow(orderId) {
+            const row = document.getElementById('cust-ord-detail-' + orderId);
+            if (row) row.classList.toggle('hidden');
+        }
         function toggleOrderDetailRow(orderId) {
             const row = document.getElementById('ord-detail-row-' + orderId);
             if (row) row.classList.toggle('hidden');
@@ -18762,7 +18808,7 @@ Dữ liệu hiện tại của App LCL: ${this.buildAppContextSnapshot()}`;
         pill.className = 'lcl-draft-pill inline-flex items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold';
         host.appendChild(pill);
       }
-      pill.innerHTML = `<i class="fa-solid fa-floppy-disk"></i><span>Đã lưu ${cfg.label} (${draft._savedAt})</span><button type="button" class="lcl-draft-clear-btn" onclick="LCLAutoDraft.clear('${key}', true); if(typeof showToast==='function') showToast('Đã xóa bản nháp!');">Xóa nháp</button>`;
+      pill.innerHTML = `<i class="fa-solid fa-floppy-disk"></i><span>Đã lưu ${cfg.label} (${draft._savedAt})</span><button type="button" class="lcl-draft-clear-btn" onclick="if('${key}'==='SALE_ORDER' && window._editingOrderIdV95){ if(typeof showToast==='function') showToast('Đang ở chế độ Sửa đơn ' + window._editingOrderIdV95 + ' — hãy bấm Hủy sửa hoặc Lưu cập nhật, không được Xóa nháp để tránh mất đơn!', 'error'); return; } LCLAutoDraft.clear('${key}', true); if(typeof showToast==='function') showToast('Đã xóa bản nháp!');">Xóa nháp</button>`;
     },
 
     removeBadge(key) {
