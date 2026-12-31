@@ -1,0 +1,459 @@
+/* ==================== LCL COMPUTECH CRM — GLOBAL STYLES ==================== */
+/* Source: Core layout & theme */
+        body { font-family: 'Inter', sans-serif; }
+        .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; animation: fadeIn 0.2s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* ==================== CHUẨN HÓA GIAO DIỆN ĐIỆN THOẠI (MOBILE UI & CHẾ ĐỘ XEM ĐT TRÊN PC) ==================== */
+        @media (max-width: 1023px) {
+            body {
+                padding-bottom: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+                font-size: 13px;
+            }
+            header {
+                padding: 8px 10px !important;
+                gap: 8px !important;
+            }
+            header > div:nth-child(2) {
+                overflow-x: auto;
+                flex-wrap: nowrap !important;
+                padding-bottom: 4px;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
+            }
+            header > div:nth-child(2)::-webkit-scrollbar { display: none; }
+            header > div:nth-child(2) button,
+            header > div:nth-child(2) span {
+                white-space: nowrap !important;
+                flex-shrink: 0 !important;
+            }
+            main {
+                padding: 10px 10px 16px 10px !important;
+                gap: 12px !important;
+            }
+            section.tab-panel h1 {
+                font-size: 16px !important;
+                line-height: 1.3;
+            }
+            /* Dashboard recent sales & debt reminders stack vertically on narrow screen */
+            #dashboard-recent-sales > div {
+                flex-direction: column !important;
+                align-items: stretch !important;
+                gap: 6px !important;
+            }
+            #dashboard-recent-sales > div > div:last-child {
+                width: 100% !important;
+                justify-content: space-between !important;
+                padding-top: 4px;
+                border-top: 1px dashed #e2e8f0;
+            }
+            #dashboard-debt-reminders > div {
+                flex-direction: column !important;
+                align-items: stretch !important;
+                gap: 6px !important;
+            }
+            #dashboard-debt-reminders > div > button {
+                width: 100% !important;
+                text-align: center !important;
+                padding: 7px 10px !important;
+            }
+            /* Sales available items stack cleanly so numbers never overlap product name */
+            #sales-available-list > div {
+                flex-direction: column !important;
+                align-items: stretch !important;
+                gap: 6px !important;
+            }
+            #sales-available-list > div > div:last-child {
+                display: flex !important;
+                align-items: center !important;
+                justify-content: space-between !important;
+                width: 100% !important;
+                padding-top: 4px;
+                border-top: 1px dashed #e2e8f0;
+            }
+            /* Finance records stack cleanly so numbers never overflow container */
+            #finance-records-list > div {
+                flex-direction: column !important;
+                align-items: stretch !important;
+                gap: 6px !important;
+            }
+            #finance-records-list > div > div:last-child {
+                width: 100% !important;
+                justify-content: space-between !important;
+                padding-top: 4px;
+                border-top: 1px dashed #e2e8f0;
+            }
+            /* Inventory table horizontal scroll with generous min-width so text doesn't wrap into tall skinny towers */
+            #tab-inventory table,
+            #tab-customers table,
+            #tab-suppliers table {
+                min-width: 720px !important;
+            }
+            #toast-container {
+                bottom: 84px !important;
+                left: 10px !important;
+                right: 10px !important;
+            }
+        }
+
+        /* Chế độ bật "Giao diện ĐT" ngay trên màn hình PC (mô phỏng khung 412px chuẩn xác) */
+        body.force-mobile-view {
+            max-width: 412px !important;
+            margin: 0 auto !important;
+            box-shadow: 0 0 45px rgba(15, 23, 42, 0.4) !important;
+            padding-bottom: 84px !important;
+            background-color: #f1f5f9 !important;
+        }
+        body.force-mobile-view #app-sidebar {
+            position: fixed !important;
+            top: 0 !important;
+            bottom: 0 !important;
+            left: max(0px, calc(50% - 206px)) !important;
+            z-index: 60 !important;
+            transform: translateX(-120%) !important;
+            visibility: hidden !important;
+            pointer-events: none !important;
+            transition: transform 0.22s ease, visibility 0.22s ease !important;
+        }
+        body.force-mobile-view #app-sidebar.mobile-drawer-open {
+            transform: translateX(0) !important;
+            visibility: visible !important;
+            pointer-events: auto !important;
+        }
+        body.force-mobile-view #sidebar-backdrop {
+            max-width: 412px !important;
+            left: 50% !important;
+            right: auto !important;
+            transform: translateX(-50%) !important;
+            width: 100% !important;
+            z-index: 50 !important;
+        }
+        body.force-mobile-view header {
+            padding: 8px 10px !important;
+            gap: 8px !important;
+        }
+        body.force-mobile-view header > div:nth-child(2) {
+            overflow-x: auto !important;
+            flex-wrap: nowrap !important;
+            gap: 6px !important;
+            padding-bottom: 4px !important;
+        }
+        body.force-mobile-view header > div:nth-child(2) button,
+        body.force-mobile-view header > div:nth-child(2) span {
+            white-space: nowrap !important;
+            flex-shrink: 0 !important;
+            font-size: 11px !important;
+            padding: 6px 9px !important;
+        }
+        body.force-mobile-view main {
+            padding: 10px !important;
+            gap: 12px !important;
+        }
+        /* Ép các lưới nội dung về 1 cột duy nhất khi xem Giao diện ĐT (trừ thanh menu đáy 5 cột) */
+        body.force-mobile-view .grid:not(#mobile-bottom-nav) {
+            display: grid !important;
+            grid-template-columns: minmax(0, 1fr) !important;
+            gap: 10px !important;
+        }
+        body.force-mobile-view .grid:not(#mobile-bottom-nav) > * {
+            grid-column: 1 / -1 !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            min-width: 0 !important;
+            border-right: none !important;
+            padding-right: 0 !important;
+        }
+        body.force-mobile-view .p-5 { padding: 12px !important; }
+        body.force-mobile-view .p-4 { padding: 10px !important; }
+
+        /* Dashboard: Lịch sử bán hàng & Công nợ KH/NCC không bao giờ đè chữ */
+        body.force-mobile-view #dashboard-recent-sales > div,
+        body.force-mobile-view #dashboard-debt-reminders > div,
+        body.force-mobile-view #sales-available-list > div,
+        body.force-mobile-view #finance-records-list > div {
+            flex-direction: column !important;
+            align-items: stretch !important;
+            gap: 6px !important;
+        }
+        body.force-mobile-view #dashboard-recent-sales > div > div:last-child,
+        body.force-mobile-view #sales-available-list > div > div:last-child,
+        body.force-mobile-view #finance-records-list > div > div:last-child {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            width: 100% !important;
+            padding-top: 4px !important;
+            border-top: 1px dashed #e2e8f0 !important;
+        }
+        body.force-mobile-view #dashboard-debt-reminders > div > button {
+            width: 100% !important;
+            text-align: center !important;
+            padding: 7px 10px !important;
+        }
+
+        /* Kho hàng, Khách hàng, NCC: giữ chiều rộng bảng chuẩn và cuộn ngang mượt để tên SP không rớt dòng dọc */
+        body.force-mobile-view #tab-inventory table,
+        body.force-mobile-view #tab-customers table,
+        body.force-mobile-view #tab-suppliers table {
+            min-width: 720px !important;
+        }
+
+        /* Mục Thu Chi: con số tổng & từng dòng luôn nằm gọn trong khung */
+        body.force-mobile-view #fin-month-income,
+        body.force-mobile-view #fin-month-expense,
+        body.force-mobile-view #fin-month-net {
+            font-size: 16px !important;
+            word-break: break-word !important;
+        }
+
+        body.force-mobile-view .lg\:hidden {
+            display: inline-flex !important;
+        }
+        #mobile-bottom-nav {
+            display: grid !important;
+            grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+            align-items: center !important;
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        @media (min-width: 1024px) {
+            body:not(.force-mobile-view) #mobile-bottom-nav {
+                display: none !important;
+            }
+        }
+        body.force-mobile-view nav#mobile-bottom-nav {
+            display: grid !important;
+            grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+            max-width: 412px !important;
+            left: 50% !important;
+            right: auto !important;
+            transform: translateX(-50%) !important;
+            width: 100% !important;
+            z-index: 45 !important;
+        }
+        #mobile-bottom-nav > button {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            justify-content: center !important;
+            height: 58px !important;
+            padding: 4px 2px !important;
+            gap: 3px !important;
+            white-space: nowrap !important;
+        }
+        body.force-mobile-view #toast-container {
+            bottom: 84px !important;
+            left: 50% !important;
+            right: auto !important;
+            transform: translateX(-50%) !important;
+            width: calc(100% - 20px) !important;
+            max-width: 392px !important;
+        }
+        #mobile-bottom-nav {
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        /* ==================== CHẾ ĐỘ XEM TRƯỚC & IN ĐA KHỔ GIẤY (A4 / A5 / NHIỆT K80 XPRINTER 360B / K58 / TEM 58x40) ==================== */
+        .lcl-paper-a5 {
+            max-width: 148mm !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+        }
+        .lcl-thermal-receipt {
+            font-family: 'Inter', Arial, Helvetica, sans-serif;
+            background: #ffffff;
+            color: #000000;
+            margin: 0 auto;
+            border: 1px dashed #94a3b8;
+            border-radius: 6px;
+            box-sizing: border-box;
+            line-height: 1.35;
+        }
+        .lcl-thermal-k80 {
+            width: 76mm;
+            max-width: 76mm;
+            padding: 2.5mm 2.5mm 6mm 2.5mm;
+            font-size: 11px;
+        }
+        .lcl-thermal-k58 {
+            width: 54mm;
+            max-width: 54mm;
+            padding: 2mm 2mm 6mm 2mm;
+            font-size: 10px;
+        }
+        .lcl-thermal-hr {
+            border: 0;
+            border-top: 1px dashed #000000;
+            margin: 5px 0;
+        }
+        .lcl-thermal-hr-solid {
+            border: 0;
+            border-top: 1.5px solid #000000;
+            margin: 5px 0;
+        }
+
+        @media print {
+            html, body {
+                height: auto !important;
+                min-height: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: white !important;
+                overflow: visible !important;
+            }
+            body > *:not(#modal-print-preview) {
+                display: none !important;
+            }
+            #modal-print-preview {
+                position: static !important;
+                inset: auto !important;
+                display: block !important;
+                width: 100% !important;
+                height: auto !important;
+                max-height: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                background: white !important;
+                overflow: visible !important;
+            }
+            #modal-print-preview > div {
+                position: static !important;
+                display: block !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                height: auto !important;
+                max-height: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+                border: none !important;
+                overflow: visible !important;
+            }
+            #print-area-container {
+                position: static !important;
+                display: block !important;
+                width: 100% !important;
+                height: auto !important;
+                max-height: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                overflow: visible !important;
+            }
+            #print-area-container tr,
+            #print-area-container .border {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+            .lcl-paper-a5 {
+                max-width: 100% !important;
+                width: 100% !important;
+                font-size: 10.5px !important;
+            }
+            .lcl-thermal-receipt {
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 0 0 8mm 0 !important;
+                border: none !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .lcl-thermal-receipt * {
+                color: #000000 !important;
+                background: transparent !important;
+                box-shadow: none !important;
+                text-shadow: none !important;
+            }
+            .lcl-thermal-receipt img {
+                filter: contrast(1.25);
+            }
+            .lcl-label-58x40 {
+                width: 56mm !important;
+                max-width: 56mm !important;
+                margin: 0 auto !important;
+                border-width: 1px !important;
+                border-color: #000000 !important;
+                padding: 1.5mm !important;
+                border-radius: 2px !important;
+            }
+            .no-print { display: none !important; }
+        }
+
+        @media (max-width: 640px) {
+            #tab-inventory button,
+            #tab-sales button {
+                min-height: 36px;
+            }
+        }
+
+        @media (max-width: 1023px) {
+            #btn-toggle-mobile-layout {
+                display: none !important;
+            }
+        }
+
+/* Source: Floating AI Assistant & Drawer */
+  #lcl-ai-fab {
+    position: fixed; right: 16px; bottom: 72px; z-index: 9990;
+    background: linear-gradient(135deg, #0f172a, #dc2626); color: #fff;
+    border: 1px solid rgba(255,255,255,0.25); border-radius: 999px;
+    padding: 9px 14px; font-size: 12px; font-weight: 800; cursor: grab;
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.35);
+    display: inline-flex; align-items: center; gap: 6px;
+    white-space: nowrap; flex-shrink: 0; max-width: calc(100vw - 24px);
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  @media (max-width: 900px) {
+    #lcl-ai-fab { padding: 8px 11px; font-size: 11px; }
+    #lcl-ai-fab > span { display: none; }
+  }
+  #lcl-ai-fab:active { cursor: grabbing; transform: scale(0.97); }
+  #lcl-ai-drawer {
+    display: none; position: fixed; right: 18px; bottom: 68px; z-index: 9995;
+    width: 470px; max-width: calc(100vw - 24px); height: 620px; max-height: calc(100vh - 86px);
+    background: #ffffff; border: 1px solid #cbd5e1; border-radius: 18px;
+    box-shadow: 0 24px 48px rgba(15, 23, 42, 0.28);
+    flex-direction: column; overflow: hidden; transition: width 0.2s ease;
+  }
+  #lcl-ai-drawer.expanded {
+    width: 820px; max-width: calc(100vw - 24px); height: 84vh;
+  }
+  #lcl-ai-drawer.open { display: flex; }
+  .lcl-ai-msg-user {
+    align-self: flex-end; background: #1e293b; color: #fff;
+    padding: 8px 12px; border-radius: 14px 14px 4px 14px; max-width: 86%; font-size: 12px;
+  }
+  .lcl-ai-msg-bot {
+    align-self: flex-start; background: #f1f5f9; color: #0f172a; border: 1px solid #e2e8f0;
+    padding: 9px 12px; border-radius: 14px 14px 14px 4px; max-width: 98%; font-size: 12px; line-height: 1.45;
+  }
+  .lcl-ai-review-card {
+    background: #ffffff; border: 1.5px solid #4f46e5; border-radius: 12px;
+    padding: 10px; margin-top: 8px; box-shadow: 0 6px 16px rgba(79, 70, 229, 0.14);
+  }
+  .lcl-ai-review-card input, .lcl-ai-review-card select {
+    border: 1px solid #cbd5e1; border-radius: 6px; padding: 3px 6px; font-size: 11px; background: #fff;
+  }
+
+/* Source: AutoDraft pills & badges */
+  .lcl-draft-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 9px; border-radius: 999px;
+    background: #ecfdf5; border: 1px solid #a7f3d0;
+    color: #065f46; font-size: 11px; font-weight: 700;
+  }
+  .lcl-draft-clear-btn {
+    background: #fee2e2; color: #b91c1c; border: none;
+    border-radius: 6px; padding: 1px 6px; font-size: 10px;
+    font-weight: 800; cursor: pointer;
+  }
+  .lcl-draft-clear-btn:hover { background: #fecaca; }
