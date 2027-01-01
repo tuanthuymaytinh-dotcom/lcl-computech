@@ -399,7 +399,7 @@
             // Render Dạng Thẻ Sản Phẩm Trực Quan (#inventory-cards-grid)
             const cardsGrid = document.getElementById('inventory-cards-grid');
             const otherStatusMatches = q
-                ? appState.items.filter(it => `${it.name} ${it.serial} ${it.id} ${getItemFullSpecs(it)}`.toLowerCase().includes(q) && it.status !== status).length
+                ? appState.items.filter(it => viMatch(`${it.name} ${it.serial} ${it.id} ${it.sku || ''} ${it.barcode || ''} ${getItemFullSpecs(it)}`, q) && it.status !== status).length
                 : 0;
             const emptyHintHtml = otherStatusMatches > 0
                 ? `<div class="col-span-full py-8 text-center text-xs text-slate-500 space-y-2">
@@ -808,7 +808,7 @@
             const q = String(val || '').trim().toLowerCase();
             document.querySelectorAll('#inv-group-modal-tbody .inv-grp-row').forEach(tr => {
                 const hay = tr.getAttribute('data-search') || '';
-                tr.style.display = (!q || hay.includes(q)) ? '' : 'none';
+                tr.style.display = (!q || viMatch(hay, q)) ? '' : 'none';
             });
         }
 
@@ -955,7 +955,7 @@
             const q = String(val || '').trim().toLowerCase();
             const seen = new Map();
             appState.items.forEach(it => {
-                if (!q || it.name.toLowerCase().includes(q)) {
+                if (!q || viMatch(`${it.name} ${it.sku || ''} ${it.barcode || ''}`, q)) {
                     if (!seen.has(it.name)) seen.set(it.name, it);
                 }
             });

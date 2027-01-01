@@ -676,7 +676,7 @@
             if (!sel) return;
             Array.from(sel.options).forEach(opt => {
                 const txt = (opt.text || '').toLowerCase();
-                const match = !q || txt.includes(q);
+                const match = !q || viMatch(txt, q);
                 opt.hidden = !match;
                 opt.style.display = match ? '' : 'none';
             });
@@ -1102,18 +1102,15 @@
             }
 
             const matchedItems = appState.items.filter(it =>
-                it.name.toLowerCase().includes(q) ||
-                (it.serial || '').toLowerCase().includes(q) ||
-                it.id.toLowerCase().includes(q)
+                viMatch(`${it.name} ${it.serial || ''} ${it.id} ${it.sku || ''} ${it.barcode || ''}`, q)
             ).slice(0, 5);
 
             const matchedPartners = appState.customers.filter(c =>
-                c.name.toLowerCase().includes(q) ||
-                (c.phone || '').includes(q)
+                viMatch(`${c.name} ${c.phone || ''} ${c.address || ''}`, q)
             ).slice(0, 4);
 
             const matchedOrders = appState.orders.filter(o =>
-                o.id.toLowerCase().includes(q)
+                viMatch(o.id, q)
             ).slice(0, 3);
 
             let html = '';

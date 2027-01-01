@@ -10,6 +10,17 @@
                 .toLowerCase()
                 .trim();
         }
+        // v124.5: Tìm kiếm tiếng Việt KHÔNG phân biệt dấu, hoa/thường & cho phép gõ từ khóa rời nhau (VD: "do muc canon", "nguyen hung")
+        function viMatch(hay, q) {
+            const nq = stripViTones(q);
+            if (!nq) return true;
+            const nh = stripViTones(hay);
+            if (nh.includes(nq)) return true;
+            const tokens = nq.split(/\s+/).filter(Boolean);
+            return tokens.every(t => nh.includes(t));
+        }
+        window.stripViTones = stripViTones;
+        window.viMatch = viMatch;
 
         function formatVND(num) {
             const n = Math.round(Number(num) || 0);

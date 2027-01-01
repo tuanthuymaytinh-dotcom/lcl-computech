@@ -340,7 +340,7 @@
                 if (!q) return true;
                 const c = appState.customers.find(x => x.id === o.customerId);
                 const itemsStr = (o.items || []).map(i => `${i.name} ${i.serial}`).join(' ');
-                return `${o.id} ${c?.name || ''} ${c?.phone || ''} ${itemsStr}`.toLowerCase().includes(q);
+                return viMatch(`${o.id} ${c?.name || ''} ${c?.phone || ''} ${itemsStr}`, q);
             });
 
             if (matchingOrders.length === 0) {
@@ -1109,7 +1109,7 @@
                 if (q) {
                     const supInfo = resolveItemSupplierDisplay(it);
                     const hay = normalizeTextKey(`${it.name || ''} ${it.serial || ''} ${it.id || ''} ${itemBatch} ${supInfo.supplierName}`);
-                    if (!hay.includes(q)) return false;
+                    if (!viMatch(hay, q)) return false;
                 }
                 return true;
             });
@@ -1249,7 +1249,7 @@
                 if (q) {
                     const supInfo = resolveItemSupplierDisplay(it);
                     const hay = normalizeTextKey(`${it.name || ''} ${it.serial || ''} ${it.id || ''} ${getItemImportBatchCodeNormalized(it)} ${supInfo.supplierName}`);
-                    if (!hay.includes(q)) return false;
+                    if (!viMatch(hay, q)) return false;
                 }
                 return true;
             });

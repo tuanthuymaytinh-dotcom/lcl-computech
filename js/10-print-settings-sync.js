@@ -44,7 +44,7 @@
             if (ordersBox) {
                 const orders = appState.orders.filter(o => {
                     const c = appState.customers.find(x => x.id === o.customerId);
-                    return !oq || `${o.id} ${c?.name || ''}`.toLowerCase().includes(oq);
+                    return !oq || viMatch(`${o.id} ${c?.name || ''}`, oq);
                 }).slice(0, 10);
                 ordersBox.innerHTML = orders.map(o => {
                     const c = appState.customers.find(x => x.id === o.customerId);
@@ -62,7 +62,7 @@
 
             const itemsBox = document.getElementById('print-center-items-list');
             if (itemsBox) {
-                const items = appState.items.filter(it => !iq || `${it.name} ${it.serial} ${it.id}`.toLowerCase().includes(iq)).slice(0, 10);
+                const items = appState.items.filter(it => !iq || viMatch(`${it.name} ${it.serial} ${it.id} ${it.sku || ''}`, iq)).slice(0, 10);
                 itemsBox.innerHTML = items.map(it => `
                     <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
                         <div class="min-w-0">

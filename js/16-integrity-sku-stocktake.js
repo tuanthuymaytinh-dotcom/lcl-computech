@@ -119,7 +119,7 @@
           if (mode === 'LOW' && !(m.minStock > 0 ? m.availQty <= m.minStock : m.availQty === 0)) return false;
           if (mode === 'MISSING_SKU' && m.sku) return false;
           if (!q) return true;
-          return `${m.name} ${m.sku} ${m.barcode} ${m.category}`.toLowerCase().includes(q);
+          return viMatch(`${m.name} ${m.sku} ${m.barcode} ${m.category}`, q);
         });
         window._skuCatalogRendered = filtered;
         const lowCount = all.filter(m => m.minStock > 0 && m.availQty <= m.minStock).length;
@@ -280,7 +280,7 @@
           grpMap.get(k).units.push(it);
         });
         const rows = Array.from(grpMap.values())
-          .filter(g => !q || `${g.name} ${g.sample.sku || ''} ${g.category}`.toLowerCase().includes(q))
+          .filter(g => !q || viMatch(`${g.name} ${g.sample.sku || ''} ${g.category}`, q))
           .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
         window._stocktakeRows = rows;
         window._stocktakeDraftCounts = window._stocktakeDraftCounts || {};

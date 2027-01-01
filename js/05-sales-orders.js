@@ -41,7 +41,7 @@
             const buyers = getSortedSaleBuyers();
             const q = showAll ? '' : String(query || '').trim().toLowerCase();
             const matched = buyers.filter(c =>
-                !q || (c.name || '').toLowerCase().includes(q) || (c.phone || '').includes(q) || (c.address || '').toLowerCase().includes(q)
+                !q || viMatch(`${c.name || ''} ${c.phone || ''} ${c.address || ''}`, q)
             );
             dd.innerHTML = matched.length === 0
                 ? `<div class="p-2.5 text-center text-slate-400">Không tìm thấy khách hàng "${query}". Bấm "+ Khách Hàng Mới" ở góc trên để thêm.</div>`
@@ -917,7 +917,7 @@
                 if (!q) return true;
                 const c = appState.customers.find(x => x.id === o.customerId);
                 const itemsStr = (o.items || []).map(i => `${i.name} ${i.serial}`).join(' ');
-                return `${o.id} ${c?.name || ''} ${itemsStr}`.toLowerCase().includes(q);
+                return viMatch(`${o.id} ${c?.name || ''} ${itemsStr}`, q);
             });
 
             const sumLine = document.getElementById('orders-history-summary-line');

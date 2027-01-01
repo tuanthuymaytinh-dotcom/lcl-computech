@@ -572,7 +572,7 @@
     if (ordersBox) {
       const orders = appState.orders.filter(o => {
         const c = appState.customers.find(x => x.id === o.customerId);
-        return !oq || `${o.id} ${c?.name || ''}`.toLowerCase().includes(oq);
+        return !oq || viMatch(`${o.id} ${c?.name || ''}`, oq);
       }).slice(0, 12);
       ordersBox.innerHTML = orders.length === 0
         ? '<div class="text-slate-400 italic py-2">Không có đơn hàng khớp.</div>'
@@ -592,7 +592,7 @@
 
     const itemsBox = document.getElementById('print-center-items-list');
     if (itemsBox) {
-      const items = appState.items.filter(it => !iq || `${it.name} ${it.serial} ${it.id}`.toLowerCase().includes(iq)).slice(0, 12);
+      const items = appState.items.filter(it => !iq || viMatch(`${it.name} ${it.serial} ${it.id} ${it.sku || ''}`, iq)).slice(0, 12);
       itemsBox.innerHTML = items.length === 0
         ? '<div class="text-slate-400 italic py-2">Không có sản phẩm khớp.</div>'
         : items.map(it => `
@@ -611,7 +611,7 @@
 
     const partnersBox = document.getElementById('print-center-partners-list');
     if (partnersBox) {
-      const partners = appState.customers.filter(p => !pq || `${p.name} ${p.phone || ''}`.toLowerCase().includes(pq)).slice(0, 15);
+      const partners = appState.customers.filter(p => !pq || viMatch(`${p.name} ${p.phone || ''}`, pq)).slice(0, 15);
       partnersBox.innerHTML = partners.length === 0
         ? '<div class="text-slate-400 italic py-2">Không tìm thấy đối tác khớp.</div>'
         : partners.map(p => {

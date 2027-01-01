@@ -41,7 +41,7 @@
             }
             const q = String(val || '').trim().toLowerCase();
             const matches = appState.customers.filter(c =>
-                !q ? (c.role === 'SUPPLIER' || c.role === 'BOTH') : ((c.name || '').toLowerCase().includes(q) || (c.phone || '').includes(q))
+                !q ? (c.role === 'SUPPLIER' || c.role === 'BOTH') : viMatch(`${c.name || ''} ${c.phone || ''}`, q)
             ).slice(0, 5);
 
             if (matches.length === 0) {
@@ -206,7 +206,7 @@
                 const st = getPartnerLedgerStats(c);
                 if (filter === 'DEBT' && st.receivableDebt <= 0) return false;
                 if (filter === 'TWO_WAY' && c.role !== 'BOTH') return false;
-                if (q && !`${c.name} ${c.phone} ${c.address}`.toLowerCase().includes(q)) return false;
+                if (q && !viMatch(`${c.name} ${c.phone} ${c.address}`, q)) return false;
                 return true;
             });
 
@@ -274,7 +274,7 @@
                 if (dTo && (pay.date || '') > dTo) return false;
                 const p = appState.customers.find(c => c.id === pay.supplierId);
                 const text = `${p?.name || ''} ${(pay.batchCodes || []).join(' ')} ${pay.note || ''} ${pay.method || ''} ${pay.id || ''}`.toLowerCase();
-                return !q || text.includes(q);
+                return !q || viMatch(text, q);
             });
 
             const sumAmt = filtered.reduce((s, x) => s + (Number(x.amount) || 0), 0);
@@ -350,7 +350,7 @@
             const filtered = allPays.filter(cp => {
                 const p = appState.customers.find(c => c.id === cp.customerId);
                 const text = `${p?.name || ''} ${(cp.orderIds || []).join(' ')} ${cp.note || ''}`.toLowerCase();
-                return !q || text.includes(q);
+                return !q || viMatch(text, q);
             });
 
             const sumAmt = filtered.reduce((s, x) => s + (Number(x.amount) || 0), 0);
@@ -540,7 +540,7 @@
                 const st = getPartnerLedgerStats(c);
                 if (filter === 'DEBT' && st.payableDebt <= 0) return false;
                 if (filter === 'TWO_WAY' && c.role !== 'BOTH') return false;
-                if (q && !`${c.name} ${c.phone} ${c.address}`.toLowerCase().includes(q)) return false;
+                if (q && !viMatch(`${c.name} ${c.phone} ${c.address}`, q)) return false;
                 return true;
             }).sort((a, b) => {
                 const diff = _lastSuppTs(b) - _lastSuppTs(a);

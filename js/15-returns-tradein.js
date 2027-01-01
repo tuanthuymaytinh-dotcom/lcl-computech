@@ -47,7 +47,7 @@
     const avail = (appState?.items || []).filter(it => {
       if (it.status !== 'AVAILABLE' || alreadyPicked.has(it.id)) return false;
       if (!q) return true;
-      return `${it.name} ${it.serial || ''} ${getItemFullSpecs(it)} ${it.category || ''}`.toLowerCase().includes(q);
+      return viMatch(`${it.name} ${it.serial || ''} ${it.sku || ''} ${getItemFullSpecs(it)} ${it.category || ''}`, q);
     });
 
     // Gom nhóm theo dòng SP để hiển thị gọn tồn kho & giá bán

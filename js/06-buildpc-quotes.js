@@ -16,7 +16,7 @@
                 const isNew = (it.condition || '').toLowerCase().includes('new');
                 if (cond === 'NEW' && !isNew) return false;
                 if (cond === 'USED' && isNew) return false;
-                if (q && !`${it.name} ${it.category} ${it.serial} ${getItemFullSpecs(it)}`.toLowerCase().includes(q)) return false;
+                if (q && !viMatch(`${it.name} ${it.category} ${it.serial} ${it.sku || ''} ${getItemFullSpecs(it)}`, q)) return false;
                 return true;
             });
 
@@ -313,7 +313,7 @@
             // Gom nhóm sản phẩm trong kho theo tên
             const map = new Map();
             appState.items.forEach(it => {
-                if (!q || it.name.toLowerCase().includes(q) || (it.serial || '').toLowerCase().includes(q) || getItemFullSpecs(it).toLowerCase().includes(q)) {
+                if (!q || viMatch(`${it.name} ${it.serial || ''} ${it.sku || ''} ${getItemFullSpecs(it)}`, q)) {
                     const k = it.name.toLowerCase();
                     if (!map.has(k)) map.set(k, { item: it, avail: 0 });
                     if (it.status === 'AVAILABLE') map.get(k).avail++;

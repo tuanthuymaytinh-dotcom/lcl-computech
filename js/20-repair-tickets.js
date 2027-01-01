@@ -10,6 +10,53 @@
 (function () {
   const INCOME_CAT = 'Thu dịch vụ sửa chữa';
   const VENDOR_EXP_CAT = 'Chi thuê thợ sửa ngoài';
+  const REPAIR_DRAFT_KEY = 'lcl_repair_ticket_draft_v1';
+  const REPAIR_DRAFT_FIELDS = ['rep-job-type','rep-date','rep-status','rep-cust-name','rep-cust-phone','rep-due-date','rep-issue','rep-device','rep-serial','rep-accessories','rep-device-pass','rep-warranty','rep-cust-price','rep-cust-paid','rep-cust-fund','rep-vendor-name','rep-vendor-cost','rep-vendor-paid','rep-vendor-fund','rep-note'];
+
+  function readRepairDraft() {
+    try { const raw = localStorage.getItem(REPAIR_DRAFT_KEY); return raw ? JSON.parse(raw) : null; } catch (_) { return null; }
+  }
+  function saveRepairDraft() {
+    if (window._editingRepairId) return;
+    const data = {};
+    let hasContent = false;
+    REPAIR_DRAFT_FIELDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) data[id] = el.value;
+    });
+    if ((data['rep-cust-name'] || '').trim() || (data['rep-issue'] || '').trim() || (data['rep-device'] || '').trim() || (data['rep-note'] || '').trim() || (pMoney(data['rep-cust-price']) > 0) || (pMoney(data['rep-vendor-cost']) > 0)) {
+      hasContent = true;
+    }
+    if (!hasContent) return;
+    const now = new Date();
+    data._savedAt = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    try { localStorage.setItem(REPAIR_DRAFT_KEY, JSON.stringify(data)); } catch (_) {}
+    renderRepairDraftBanner();
+  }
+  function clearRepairDraft(resetUi = false) {
+    try { localStorage.removeItem(REPAIR_DRAFT_KEY); } catch (_) {}
+    renderRepairDraftBanner();
+    if (resetUi && !window._editingRepairId) {
+      document.getElementById('rep-job-type').value = 'IN_HOUSE';
+      document.getElementById('rep-date').value = todayStr();
+      document.getElementById('rep-status').value = 'RECEIVED';
+      ['rep-cust-name','rep-cust-phone','rep-due-date','rep-issue','rep-device','rep-serial','rep-accessories','rep-device-pass','rep-vendor-name','rep-note'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+      document.getElementById('rep-warranty').value = '1';
+      ['rep-cust-price','rep-cust-paid','rep-vendor-cost','rep-vendor-paid'].forEach(id => { const el = document.getElementById(id); if (el) el.value = '0'; });
+      window.toggleRepairOutsourcedFields();
+      if (typeof showToast === 'function') showToast('Đã xóa bản nháp phiếu sửa chữa!');
+    }
+  }
+  function renderRepairDraftBanner() {
+    const bar = document.getElementById('rep-draft-banner');
+    if (!bar) return;
+    const d = readRepairDraft();
+    if (!d || window._editingRepairId) { bar.classList.add('hidden'); return; }
+    bar.classList.remove('hidden');
+    bar.innerHTML = `<span><i class="fa-solid fa-floppy-disk mr-1"></i>Đã tự lưu nháp phiếu đang làm dở (lúc <strong>${esc(d._savedAt || '')}</strong>) — bạn cứ chuyển tab khác thoải mái!</span><button type="button" onclick="clearRepairTicketDraft(true)" class="px-2 py-0.5 rounded bg-rose-100 hover:bg-rose-200 text-rose-700 font-extrabold text-[10px]">Xóa nháp</button>`;
+  }
+  window.saveRepairTicketDraft = saveRepairDraft;
+  window.clearRepairTicketDraft = clearRepairDraft;
   const STATUS_META = {
     RECEIVED:  { label: 'Mới nhận',          cls: 'bg-sky-100 text-sky-800' },
     SENT_OUT:  { label: 'Đang gửi thợ ngoài', cls: 'bg-amber-100 text-amber-800' },
@@ -410,6 +457,7 @@
             <button type="button" onclick="closeModal('modal-repair-ticket')" class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
           </div>
           <div class="p-4 space-y-3 overflow-y-auto flex-1">
+            <div id="rep-draft-banner" class="hidden px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] font-semibold flex flex-wrap items-center justify-between gap-2"></div>
             <div class="flex flex-wrap gap-1.5">
               ${JOB_PRESETS.map((pr, idx) => `<button type="button" onclick="applyRepairPreset(${idx})" class="px-2 py-1 rounded-lg ${pr.mode === 'OUTSOURCED' ? 'bg-amber-50 hover:bg-amber-100 border-amber-200 text-amber-900' : 'bg-teal-50 hover:bg-teal-100 border-teal-200 text-teal-800'} border font-bold text-[10px]">${pr.label}</button>`).join('')}
             </div>
@@ -549,6 +597,11 @@
         </div>
       `;
       document.body.appendChild(m);
+      // Tự lưu nháp mỗi khi gõ/đổi bất kỳ ô nào trong phiếu sửa chữa mới
+      let _repDraftTimer = null;
+      const scheduleRepDraft = () => { clearTimeout(_repDraftTimer); _repDraftTimer = setTimeout(saveRepairDraft, 250); };
+      m.addEventListener('input', scheduleRepDraft, true);
+      m.addEventListener('change', scheduleRepDraft, true);
     }
   }
 
@@ -634,6 +687,18 @@
     document.getElementById('rep-vendor-fund').value = t?.vendorPayFund || 'CASH';
     document.getElementById('rep-note').value = t?.note || '';
 
+    // Nếu lập phiếu MỚI và có bản nháp đang làm dở -> tự động khôi phục!
+    if (!t) {
+      const draft = readRepairDraft();
+      if (draft) {
+        REPAIR_DRAFT_FIELDS.forEach(id => {
+          const el = document.getElementById(id);
+          if (el && draft[id] !== undefined && draft[id] !== null) el.value = draft[id];
+        });
+      }
+    }
+    renderRepairDraftBanner();
+
     window.toggleRepairOutsourcedFields();
     if (typeof openModal === 'function') openModal('modal-repair-ticket');
   };
@@ -688,6 +753,7 @@
     else list.unshift(ticket);
 
     syncRepairTicketToFinance(ticket);
+    if (!editId) clearRepairDraft(false);
     if (typeof appendAuditLog === 'function') {
       appendAuditLog(prev ? 'Sửa phiếu sửa chữa' : 'Lập phiếu sửa chữa', id, `${issue} • Thu: ${fmtVnd(ticket.custPrice)} • Trả thợ: ${fmtVnd(ticket.vendorCost)}`);
     }
@@ -786,7 +852,8 @@
       if (stF === 'ACTIVE' && !(r.status === 'RECEIVED' || r.status === 'SENT_OUT' || r.status === 'READY')) return false;
       if (stF !== 'ALL' && stF !== 'ACTIVE' && r.status !== stF) return false;
       if (!q) return true;
-      return `${r.id} ${r.customerName} ${r.customerPhone} ${r.deviceName} ${r.serial} ${r.issue} ${r.vendorName}`.toLowerCase().includes(q);
+      const hay = `${r.id} ${r.customerName} ${r.customerPhone} ${r.deviceName} ${r.serial} ${r.issue} ${r.vendorName}`;
+      return typeof viMatch === 'function' ? viMatch(hay, q) : hay.toLowerCase().includes(q);
     });
 
     if (badge) badge.textContent = `${filtered.length} phiếu`;
