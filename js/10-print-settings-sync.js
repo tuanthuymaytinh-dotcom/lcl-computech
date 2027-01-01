@@ -1217,8 +1217,12 @@
             }
             const enteredPass = (document.getElementById('reset-admin-password-input')?.value || '').trim();
             const actualAdminPass = String(appState?.authConfig?.adminPass !== undefined && appState?.authConfig?.adminPass !== '' ? appState.authConfig.adminPass : '123456');
+            const hc = appState?.authHashConfig;
+            const passOk = (hc && hc.adminPassHash && typeof lclHashPassword === 'function')
+                ? (lclHashPassword(enteredPass) === hc.adminPassHash)
+                : (enteredPass === actualAdminPass);
             const err = document.getElementById('reset-pass-error');
-            if (enteredPass !== actualAdminPass) {
+            if (!passOk) {
                 if (err) {
                     err.textContent = 'Mật khẩu Admin không chính xác! Không thể thực hiện Reset.';
                     err.classList.remove('hidden');

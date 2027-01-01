@@ -36,7 +36,8 @@
     'customCategories',
     'customFinanceCategories',
     'hiddenFinanceCategories',
-    'partnerDueDates'
+    'partnerDueDates',
+    'authHashConfig' // Chỉ đồng bộ MÃ BĂM SHA-256 — tuyệt đối không lưu mật khẩu chữ thường lên Cloud!
   ];
 
   let _sdkPromise = null;
