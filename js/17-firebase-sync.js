@@ -27,7 +27,8 @@
     'rmaTickets',
     'financeRecords',
     'skuCatalog',
-    'stocktakeHistory'
+    'stocktakeHistory',
+    'repairTickets'
   ];
 
   // Những key cấu hình nhẹ gộp chung trong workspaces/{ws}/meta/state
@@ -250,7 +251,7 @@
 
   function sortCollectionLocally(colName) {
     if (!appState || !Array.isArray(appState[colName])) return;
-    if (colName === 'orders' || colName === 'customerPayments' || colName === 'supplierPayments' || colName === 'returns' || colName === 'supplierReturns' || colName === 'financeRecords' || colName === 'quotes' || colName === 'rmaTickets' || colName === 'stocktakeHistory') {
+    if (colName === 'orders' || colName === 'customerPayments' || colName === 'supplierPayments' || colName === 'returns' || colName === 'supplierReturns' || colName === 'financeRecords' || colName === 'quotes' || colName === 'rmaTickets' || colName === 'stocktakeHistory' || colName === 'repairTickets') {
       appState[colName].sort((a, b) => {
         const da = String(a?.date || '');
         const db = String(b?.date || '');

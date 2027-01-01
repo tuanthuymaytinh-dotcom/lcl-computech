@@ -254,6 +254,7 @@
                 if (!Array.isArray(appState.customerPayments)) appState.customerPayments = [];
                 if (!Array.isArray(appState.supplierPayments)) appState.supplierPayments = [];
                 if (!Array.isArray(appState.skuCatalog)) appState.skuCatalog = [];
+                if (!Array.isArray(appState.repairTickets)) appState.repairTickets = [];
             } catch (e) {
                 appState = getDefaultState();
                 saveState();
@@ -287,7 +288,8 @@
                 financeRecords: appState.financeRecords || [],
                 stocktakeHistory: appState.stocktakeHistory || [],
                 customCategories: appState.customCategories || [],
-                skuCatalog: appState.skuCatalog || []
+                skuCatalog: appState.skuCatalog || [],
+                repairTickets: appState.repairTickets || []
             };
 
             appState.dailySnapshots.unshift({
