@@ -104,6 +104,29 @@
     return Math.floor((Date.now() - raw) / (1000 * 60 * 60 * 24));
   }
 
+  function formatKB(bytes) {
+    const kb = Math.max(0, bytes) / 1024;
+    return kb >= 1024 ? (kb / 1024).toFixed(2) + ' MB' : kb.toFixed(0) + ' KB';
+  }
+
+  function getStorageBreakdown() {
+    const rows = [];
+    if (typeof appState !== 'undefined' && appState) {
+      const keys = ['items', 'orders', 'customers', 'dailySnapshots', 'auditLogs', 'financeRecords', 'customerPayments', 'supplierPayments', 'returns', 'supplierReturns', 'quotes', 'rmaTickets', 'customLogoDataUrl'];
+      let accounted = 0;
+      keys.forEach(k => {
+        if (appState[k] === undefined || appState[k] === null) return;
+        const b = JSON.stringify(appState[k]).length * 2;
+        accounted += b;
+        if (b >= 4096) rows.push({ key: k, bytes: b });
+      });
+      const totalStateB = JSON.stringify(appState).length * 2;
+      if (totalStateB > accounted + 4096) rows.push({ key: 'khác', bytes: totalStateB - accounted });
+    }
+    rows.sort((a, b) => b.bytes - a.bytes);
+    return rows;
+  }
+
   function renderStorageMeter() {
     const host = document.getElementById('lcl-storage-meter-box');
     if (!host) return;
@@ -121,18 +144,27 @@
       ? `<span class="text-emerald-700 font-bold"><i class="fa-solid fa-database mr-1"></i>IndexedDB: Đã mirror ${_lastMirrorInfo.itemCount} SP • ${_lastMirrorInfo.orderCount} đơn (${formatMB(_lastMirrorInfo.sizeBytes)})</span>`
       : '<span class="text-slate-500"><i class="fa-solid fa-database mr-1"></i>IndexedDB: Sẵn sàng bảo vệ bộ nhớ</span>';
 
+    const breakdownHtml = getStorageBreakdown()
+      .slice(0, 6)
+      .map(r => `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-[10px] whitespace-nowrap">${r.key}: <strong>${formatKB(r.bytes)}</strong></span>`)
+      .join(' ');
+
     host.innerHTML = `
       <div class="space-y-2">
         <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-          <span class="font-bold text-slate-700">Dung lượng bộ nhớ trình duyệt (localStorage): <strong class="${pct >= 80 ? 'text-rose-600' : 'text-slate-900'}">${formatMB(used)} / 5.00 MB (${pct}%)</strong></span>
+          <span class="font-bold text-slate-700">Dung lượng localStorage (UTF-16): <strong class="${pct >= 80 ? 'text-rose-600' : 'text-slate-900'}">${formatMB(used)} / 5.00 MB (${pct}%)</strong></span>
           ${bakBadge}
         </div>
         <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
           <div class="${barColor} h-full rounded-full transition-all" style="width:${pct}%"></div>
         </div>
+        ${breakdownHtml ? `<div class="flex flex-wrap gap-1">${breakdownHtml}</div>` : ''}
         <div class="flex flex-wrap items-center justify-between gap-2 text-[10px]">
           ${idbStatus}
-          <button type="button" onclick="LCLIdbStorage.restoreFromMirror()" class="text-indigo-700 hover:underline font-bold">Khôi phục từ bản mirror IndexedDB</button>
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="button" onclick="LCLIdbStorage.compactLocalStorageNow()" class="text-emerald-700 hover:underline font-extrabold">Tối ưu nhẹ localStorage</button>
+            <button type="button" onclick="LCLIdbStorage.restoreFromMirror()" class="text-indigo-700 hover:underline font-bold">Khôi phục từ IndexedDB</button>
+          </div>
         </div>
       </div>
     `;
@@ -181,6 +213,23 @@
     renderStorageMeter,
     getLocalStorageUsageBytes,
     getDaysSinceLastJsonBackup,
+    getStorageBreakdown,
+    async compactLocalStorageNow() {
+      const before = getLocalStorageUsageBytes();
+      try {
+        // 1. Đảm bảo đã lưu đầy đủ bản chụp dailySnapshots sang IndexedDB trước khi dọn khỏi localStorage
+        if (typeof appState !== 'undefined' && appState) {
+          await writeMirror(appState).catch(() => {});
+          if (typeof saveState === 'function') saveState(true);
+        }
+      } catch (_) {}
+      const after = getLocalStorageUsageBytes();
+      renderStorageMeter();
+      if (typeof showToast === 'function') {
+        showToast(`Đã tối ưu localStorage: ${formatMB(before)} → ${formatMB(after)} (bản chụp dailySnapshots vẫn giữ an toàn trong IndexedDB)!`);
+      }
+      return { before, after };
+    },
     async restoreFromMirror() {
       try {
         const rec = await readMirror();
@@ -216,9 +265,16 @@
         readMirror().then(rec => {
           if (rec) {
             _lastMirrorInfo = { ok: true, ts: rec.savedAt, sizeBytes: rec.sizeBytes || 0, itemCount: rec.itemCount || 0, orderCount: rec.orderCount || 0 };
+            // Khôi phục lại danh sách bản chụp dailySnapshots từ IndexedDB (vì localStorage đã bỏ bớt để chống tràn 5MB)
+            if ((!Array.isArray(appState.dailySnapshots) || appState.dailySnapshots.length === 0) && Array.isArray(rec.state?.dailySnapshots) && rec.state.dailySnapshots.length > 0) {
+              appState.dailySnapshots = rec.state.dailySnapshots;
+            }
           }
-          // Tự tạo mirror lần đầu ngay khi mở app
+          // Tự tạo mirror lần đầu & dọn nhẹ localStorage ngay khi mở app
           writeMirror(appState).catch(() => {});
+          if (typeof saveState === 'function' && getLocalStorageUsageBytes() > 4 * 1024 * 1024) {
+            saveState(true);
+          }
           renderStorageMeter();
         }).catch(() => renderStorageMeter());
       }

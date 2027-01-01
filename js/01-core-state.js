@@ -340,18 +340,22 @@
                     appState._lastDeviceTag = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'Điện thoại / Tablet' : 'Máy tính (PC)';
                     window._hasPendingCloudPush = true;
                 }
+                // v124.3: Tách dailySnapshots ra khỏi localStorage (đã có bản mirror đầy đủ trong IndexedDB) để chống đầy trần 5MB
+                const buildLeanLocalPayload = () => {
+                    if (!appState || !Array.isArray(appState.dailySnapshots) || appState.dailySnapshots.length === 0) {
+                        return appState;
+                    }
+                    const lean = Object.assign({}, appState, { dailySnapshots: [] });
+                    return lean;
+                };
                 try {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(buildLeanLocalPayload()));
                 } catch (quotaErr) {
                     const isQuota = quotaErr && (quotaErr.name === 'QuotaExceededError' || quotaErr.code === 22 || quotaErr.code === 1014);
-                    if (isQuota && Array.isArray(appState.dailySnapshots) && appState.dailySnapshots.length > 2) {
-                        appState.dailySnapshots = appState.dailySnapshots.slice(0, 2);
-                        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-                        showStorageWarningBanner('Bộ nhớ trình duyệt gần đầy (5MB) — đã tự dọn bớt bản chụp cũ. Hãy xuất file JSON sao lưu ngay!');
-                    } else if (isQuota && Array.isArray(appState.dailySnapshots) && appState.dailySnapshots.length > 0) {
+                    if (isQuota && Array.isArray(appState.dailySnapshots) && appState.dailySnapshots.length > 0) {
                         appState.dailySnapshots = [];
                         localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-                        showStorageWarningBanner('Bộ nhớ trình duyệt đầy (5MB) — đã tạm xóa bản chụp nội bộ để lưu đơn hàng. Hãy xuất file JSON sao lưu ngay!');
+                        showStorageWarningBanner('Bộ nhớ trình duyệt đầy (5MB) — đã tạm dọn bản chụp nội bộ để lưu đơn hàng. Dữ liệu vẫn được mirror trong IndexedDB.');
                     } else {
                         throw quotaErr;
                     }
