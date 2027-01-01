@@ -1575,6 +1575,7 @@
         }
 
         function scheduleGasCloudPush() {
+            if (window.LCLFirebaseSync && typeof window.LCLFirebaseSync.isConnected === 'function' && window.LCLFirebaseSync.isConnected()) return;
             const cfg = getGasSyncConfig();
             if (!cfg.url || !cfg.autoSync || _gasPausedDueToError) return;
             clearTimeout(_gasPushTimer);
@@ -1700,6 +1701,7 @@
         }
 
         async function pullStateFromGasCloud(isManual = false) {
+            if (!isManual && window.LCLFirebaseSync && typeof window.LCLFirebaseSync.isConnected === 'function' && window.LCLFirebaseSync.isConnected()) return;
             const cfg = getGasSyncConfig();
             if (!cfg.url) {
                 if (isManual) showToast('Vui lòng nhập URL Google Apps Script trước!', 'warning');

@@ -247,15 +247,47 @@
     _lastMetaHash = getMetaCompareHash(getMetaPayload());
   }
 
+  function sortCollectionLocally(colName) {
+    if (!appState || !Array.isArray(appState[colName])) return;
+    if (colName === 'orders' || colName === 'customerPayments' || colName === 'supplierPayments' || colName === 'returns' || colName === 'supplierReturns' || colName === 'financeRecords' || colName === 'quotes' || colName === 'rmaTickets' || colName === 'stocktakeHistory') {
+      appState[colName].sort((a, b) => {
+        const da = String(a?.date || '');
+        const db = String(b?.date || '');
+        if (da !== db) return db.localeCompare(da);
+        const ta = String(a?.timeStr || a?.importTime || '');
+        const tb = String(b?.timeStr || b?.importTime || '');
+        if (ta !== tb) return tb.localeCompare(ta);
+        return String(b?.id || '').localeCompare(String(a?.id || ''));
+      });
+    } else if (colName === 'items') {
+      appState[colName].sort((a, b) => {
+        const da = String(a?.importDate || '');
+        const db = String(b?.importDate || '');
+        if (da !== db) return db.localeCompare(da);
+        return String(b?.id || '').localeCompare(String(a?.id || ''));
+      });
+    }
+  }
+
+  function formatSyncCounts() {
+    const o = (appState?.orders || []).length;
+    const c = (appState?.customers || []).length;
+    const i = (appState?.items || []).length;
+    return `Đơn: ${o} • KH/NCC: ${c} • Kho: ${i}`;
+  }
+
   function scheduleUiRefresh() {
     clearTimeout(_renderTimer);
     _renderTimer = setTimeout(() => {
       try {
+        if (typeof updateSidebarLogo === 'function') updateSidebarLogo();
+        if (typeof updateLowStockNavBadge === 'function') updateLowStockNavBadge();
+        if (typeof renderDashboard === 'function') renderDashboard();
+        if (typeof renderSalesOrdersTable === 'function') renderSalesOrdersTable();
+        if (typeof renderCustomersTable === 'function') renderCustomersTable();
+        if (typeof renderSuppliersTable === 'function') renderSuppliersTable();
+        if (typeof renderInventory === 'function') renderInventory();
         if (typeof renderAll === 'function') renderAll();
-        else {
-          if (typeof updateLowStockNavBadge === 'function') updateLowStockNavBadge();
-          if (typeof renderDashboard === 'function') renderDashboard();
-        }
       } catch (e) {
         console.error('Lỗi cập nhật giao diện sau đồng bộ:', e);
       }
@@ -367,13 +399,14 @@
         });
 
         if (localChanged) {
+          sortCollectionLocally(col);
           persistLocalWithoutEcho();
           scheduleUiRefresh();
         }
         if (snap.metadata && snap.metadata.fromCache) {
-          setStatus('OFFLINE', `Đang chạy ngoại tuyến (sẽ tự đồng bộ lại khi có mạng).`);
+          setStatus('OFFLINE', `Đang đọc cache tạm (chưa có mạng) • WS: ${workspaceId} • ${formatSyncCounts()}`);
         } else {
-          setStatus('OK', `Đang đồng bộ thời gian thực • Workspace: ${workspaceId}`);
+          setStatus('OK', `Realtime LIVE ✓ • WS: ${workspaceId} • ${formatSyncCounts()}`);
         }
       }, (err) => {
         console.error(`Firestore listener error (${col}):`, err);
@@ -465,6 +498,22 @@
     }
   }
 
+  function waitForAuthRestore(auth, timeoutMs = 2000) {
+    return new Promise((resolve) => {
+      if (auth.currentUser) return resolve(auth.currentUser);
+      let done = false;
+      const timer = setTimeout(() => { if (!done) { done = true; resolve(auth.currentUser || null); } }, timeoutMs);
+      const unsub = auth.onAuthStateChanged((user) => {
+        if (!done) {
+          done = true;
+          clearTimeout(timer);
+          if (typeof unsub === 'function') unsub();
+          resolve(user || null);
+        }
+      });
+    });
+  }
+
   async function connectInternal(cfg, passwordInput, isManual) {
     if (!cfg.config || !cfg.config.apiKey || !cfg.config.projectId) {
       setStatus('UNCONFIGURED', 'Chưa có cấu hình Firebase hợp lệ (cần apiKey và projectId).');
@@ -484,16 +533,19 @@
       }
     }
 
-    // Đăng nhập Email/Password nếu người dùng cấu hình (khuyên dùng để bảo mật Rules)
+    // Đăng nhập Email/Password nếu người dùng cấu hình (chờ khôi phục phiên đăng nhập trước khi hỏi mật khẩu!)
     if (cfg.authEmail) {
-      const currentUser = _fbAuth.currentUser;
+      const currentUser = _fbAuth.currentUser || await waitForAuthRestore(_fbAuth, 2500);
       if (!currentUser || (currentUser.email || '').toLowerCase() !== cfg.authEmail.toLowerCase()) {
         const pwd = passwordInput || (document.getElementById('fb-auth-password')?.value || '');
         if (!pwd) {
-          setStatus('ERR', 'Vui lòng nhập mật khẩu Firebase Auth để đăng nhập đồng bộ.');
+          setStatus('ERR', 'Phiên đăng nhập Firebase đã hết — vui lòng nhập mật khẩu Firebase Auth để kết nối lại.');
           if (isManual && typeof showToast === 'function') showToast('Vui lòng nhập mật khẩu tài khoản Firebase!', 'warning');
           return false;
         }
+        try {
+          await _fbAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
+        } catch (_) {}
         await _fbAuth.signInWithEmailAndPassword(cfg.authEmail, pwd);
       }
     }
@@ -512,6 +564,8 @@
     parseFirebaseConfigInput,
     getSavedConfig,
     computeDiffOps,
+    isConnected() { return _connected; },
+    sortCollectionLocally,
     _setTestDb(mockDb, wsId) {
       _fbDb = mockDb;
       _connected = true;
@@ -588,8 +642,8 @@
           setStatus('SYNCING', `Đang đẩy dữ liệu: ${done}/${total} bản ghi...`);
         });
         snapshotLocalHashes();
-        setStatus('OK', `Hoàn tất đẩy ${ops.length} bản ghi lên Cloud! Giờ hãy mở trên ĐT để đồng bộ tự động.`);
-        if (typeof showToast === 'function') showToast(`Đã đẩy thành công ${ops.length} bản ghi lên Firebase Firestore!`);
+        setStatus('OK', `Đã đẩy ${ops.length} bản ghi lên Cloud (${cfg.config?.projectId || ''} / WS: ${cfg.workspaceId}) • ${formatSyncCounts()}`);
+        if (typeof showToast === 'function') showToast(`Đã đẩy thành công ${ops.length} bản ghi (${formatSyncCounts()}) lên Cloud!`);
       } catch (err) {
         console.error('Push all error:', err);
         setStatus('ERR', 'Lỗi đẩy toàn bộ lên Cloud: ' + (err.message || err.code));
@@ -604,9 +658,19 @@
       }
       const cfg = getSavedConfig();
       const wsRef = _fbDb.collection('workspaces').doc(cfg.workspaceId);
-      setStatus('SYNCING', 'Đang tải toàn bộ dữ liệu từ Firebase Firestore...');
+      setStatus('SYNCING', 'Đang tải mới nhất TRỰC TIẾP TỪ MÁY CHỦ Firebase...');
       try {
-        const metaDoc = await wsRef.collection('meta').doc('state').get();
+        // Bắt buộc lấy trực tiếp từ SERVER (không lấy cache cũ trong trình duyệt!)
+        const getFresh = async (ref) => {
+          try { return await ref.get({ source: 'server' }); }
+          catch (e) {
+            if (e && (e.code === 'unavailable' || /offline/i.test(String(e.message || '')))) {
+              return await ref.get();
+            }
+            throw e;
+          }
+        };
+        const metaDoc = await getFresh(wsRef.collection('meta').doc('state'));
         if (metaDoc.exists) {
           const md = metaDoc.data() || {};
           META_KEYS.forEach(k => { if (md[k] !== undefined) appState[k] = md[k]; });
@@ -614,7 +678,7 @@
         }
         let totalDocs = 0;
         for (const col of SYNC_COLLECTIONS) {
-          const snap = await wsRef.collection(col).get();
+          const snap = await getFresh(wsRef.collection(col));
           const list = [];
           snap.forEach(d => {
             const raw = d.data() || {};
@@ -623,13 +687,14 @@
             list.push(raw);
           });
           appState[col] = list;
+          sortCollectionLocally(col);
           totalDocs += list.length;
         }
         snapshotLocalHashes();
         persistLocalWithoutEcho();
         scheduleUiRefresh();
-        setStatus('OK', `Đã tải về ${totalDocs} bản ghi từ Cloud!`);
-        if (typeof showToast === 'function') showToast(`Đã tải về thành công ${totalDocs} bản ghi từ Firebase Firestore!`);
+        setStatus('OK', `Đã tải TỪ SERVER ${totalDocs} bản ghi (${cfg.config?.projectId || ''} / WS: ${cfg.workspaceId}) • ${formatSyncCounts()}`);
+        if (typeof showToast === 'function') showToast(`Đã tải từ Server ${totalDocs} bản ghi (${formatSyncCounts()})!`);
       } catch (err) {
         console.error('Pull all error:', err);
         setStatus('ERR', 'Lỗi tải dữ liệu từ Cloud: ' + (err.message || err.code));
