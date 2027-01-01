@@ -175,27 +175,27 @@
                 <!-- Action Toolbar -->
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex flex-wrap items-center gap-2">
-                        <button onclick="openAiScanReceiptModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-2xs flex items-center gap-1.5">
+                        <button onclick="openAiScanReceiptModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-2xs flex items-center gap-1.5 whitespace-nowrap">
                             <i class="fa-solid fa-wand-magic-sparkles"></i><span>AI Quét Phiếu / Nhập Excel</span>
                         </button>
-                        <button onclick="openPrintCenterModal()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-2xs flex items-center gap-1.5">
+                        <button onclick="openPrintCenterModal()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs shadow-2xs flex items-center gap-1.5 whitespace-nowrap">
                             <i class="fa-solid fa-print"></i><span>Trung Tâm In</span>
                         </button>
                     </div>
-                    <div class="flex items-center gap-1.5">
-                        <button id="btn-toggle-privacy-eye" onclick="toggleSensitiveDataMask()" title="Ẩn / Hiện nhanh số liệu doanh thu, lợi nhuận, giá nhập" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] flex items-center gap-1">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button id="btn-toggle-privacy-eye" onclick="toggleSensitiveDataMask()" title="Ẩn / Hiện nhanh số liệu doanh thu, lợi nhuận, giá nhập" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] flex items-center gap-1 whitespace-nowrap">
                             <i class="fa-solid fa-eye-slash"></i><span>Ẩn Số Nhạy Cảm</span>
                         </button>
-                        <button id="btn-toggle-mobile-layout" onclick="toggleMobileLayoutPreview()" title="Chuyển đổi giao diện Điện thoại / Máy tính" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] flex items-center gap-1">
+                        <button id="btn-toggle-mobile-layout" onclick="toggleMobileLayoutPreview()" title="Chuyển đổi giao diện Điện thoại / Máy tính" class="px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] flex items-center gap-1 whitespace-nowrap">
                             <i class="fa-solid fa-mobile-screen"></i><span>Giao diện ĐT</span>
                         </button>
-                        <button onclick="openModal('modal-install-app')" class="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[11px] flex items-center gap-1">
+                        <button onclick="openModal('modal-install-app')" class="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[11px] flex items-center gap-1 whitespace-nowrap">
                             <i class="fa-solid fa-mobile-screen-button"></i><span>Cài App</span>
                         </button>
-                        <div id="sync-status-pill" title="Trạng thái lưu & đồng bộ dữ liệu" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-[11px] flex items-center gap-1 shrink-0">
+                        <div id="sync-status-pill" title="Trạng thái lưu & đồng bộ dữ liệu" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-[11px] flex items-center gap-1 shrink-0 whitespace-nowrap">
                             <i class="fa-solid fa-cloud-check text-emerald-600"></i><span id="sync-status-text">Đã lưu</span>
                         </div>
-                        <button id="btn-header-reset-sample" onclick="openResetModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold text-[11px] flex items-center gap-1">
+                        <button id="btn-header-reset-sample" onclick="openResetModal()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold text-[11px] flex items-center gap-1 whitespace-nowrap">
                             <i class="fa-solid fa-rotate"></i><span>Reset mẫu</span>
                         </button>
                     </div>
