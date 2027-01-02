@@ -256,12 +256,29 @@
 
   window.renderReportsTab = function () {
     const exactDate = (window._reportExactDateFilter || '').trim();
-    const filteredOrders = exactDate
-      ? appState.orders.filter(o => o.date === exactDate)
-      : appState.orders;
-    const filteredFinance = exactDate
-      ? appState.financeRecords.filter(f => f.date === exactDate)
-      : appState.financeRecords;
+    const periodMode = (typeof currentReportPeriod !== 'undefined' && currentReportPeriod) ? currentReportPeriod : 'ALL';
+    const today = typeof getTodayStr === 'function' ? getTodayStr() : new Date().toISOString().slice(0, 10);
+    const matchPeriod = (dStr) => {
+      const d = String(dStr || '').slice(0, 10);
+      if (exactDate) return d === exactDate;
+      if (!periodMode || periodMode === 'ALL') return true;
+      if (!d) return false;
+      if (periodMode === 'DAY') return d === today;
+      if (periodMode === 'MONTH') return d.slice(0, 7) === today.slice(0, 7);
+      if (periodMode === 'YEAR') return d.slice(0, 4) === today.slice(0, 4);
+      if (periodMode === 'WEEK') {
+        const dt = new Date(d + 'T00:00:00');
+        const nt = new Date(today + 'T00:00:00');
+        if (isNaN(dt.getTime()) || isNaN(nt.getTime())) return false;
+        const dow = (nt.getDay() + 6) % 7;
+        const start = new Date(nt); start.setDate(nt.getDate() - dow);
+        const end = new Date(start); end.setDate(start.getDate() + 6);
+        return dt >= start && dt <= end;
+      }
+      return true;
+    };
+    const filteredOrders = appState.orders.filter(o => matchPeriod(o.date));
+    const filteredFinance = appState.financeRecords.filter(f => f.type !== 'TRANSFER' && matchPeriod(f.date));
 
     const totalRev = filteredOrders.reduce((s, o) => s + (Number(o.total) || 0), 0);
     let totalCost = 0;

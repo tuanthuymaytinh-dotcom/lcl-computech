@@ -691,26 +691,39 @@
         function computeFundBalances() {
             let cashBal = 0;
             let bankBal = 0;
+            const applyToFund = (fundCode, delta) => {
+                if (fundCode === 'CASH') cashBal += delta;
+                else bankBal += delta;
+            };
 
             (appState.financeRecords || []).forEach(f => {
                 const amt = Number(f.amount) || 0;
-                const sign = f.type === 'INCOME' ? 1 : -1;
                 const fund = f.fundAccount || ((f.title || '').toLowerCase().includes('ck') || (f.title || '').toLowerCase().includes('mb') ? 'MB_BANK' : 'CASH');
-                if (fund === 'CASH') cashBal += sign * amt;
-                else bankBal += sign * amt;
+                if (f.type === 'TRANSFER') {
+                    // v124.6: Chuyển quỹ nội bộ trừ quỹ nguồn & cộng đúng quỹ đích (không làm bay hơi tiền!)
+                    const toFund = f.toFundAccount || (fund === 'CASH' ? 'MB_BANK' : 'CASH');
+                    applyToFund(fund, -amt);
+                    applyToFund(toFund, amt);
+                } else {
+                    const sign = f.type === 'INCOME' ? 1 : -1;
+                    applyToFund(fund, sign * amt);
+                }
             });
 
             (appState.customerPayments || []).forEach(cp => {
+                // v124.6: Bỏ qua chứng từ bù trừ công nợ 2 chiều (không phát sinh tiền mặt / CK thực)
+                if (cp.mode === 'OFFSET') return;
                 const amt = Number(cp.amount) || 0;
-                const note = (cp.note || '').toLowerCase();
-                if (note.includes('tiền mặt') || note.includes('tm')) cashBal += amt;
+                const noteNorm = typeof stripViTones === 'function' ? stripViTones(cp.note || '') : (cp.note || '').toLowerCase();
+                if (noteNorm.includes('tien mat') || /\btm\b/.test(noteNorm)) cashBal += amt;
                 else bankBal += amt;
             });
 
             (appState.supplierPayments || []).forEach(sp => {
+                if (sp.mode === 'OFFSET' || (sp.method || '').toLowerCase().includes('bù trừ')) return;
                 const amt = Number(sp.amount) || 0;
-                const method = (sp.method || '').toLowerCase();
-                if (method.includes('tiền mặt') || method.includes('tm')) cashBal -= amt;
+                const methodNorm = typeof stripViTones === 'function' ? stripViTones(sp.method || '') : (sp.method || '').toLowerCase();
+                if (methodNorm.includes('tien mat') || /\btm\b/.test(methodNorm)) cashBal -= amt;
                 else bankBal -= amt;
             });
 

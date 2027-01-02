@@ -67,6 +67,10 @@
 
             const totalReceivable = appState.customers.reduce((s, p) => s + getPartnerLedgerStats(p).receivableDebt, 0);
             const totalPayable = appState.customers.reduce((s, p) => s + getPartnerLedgerStats(p).payableDebt, 0);
+            // v124.6: Hiển thị rõ nợ Dịch vụ / Sửa chữa & nợ thợ sửa ngoài trên Dashboard (không trộn vào số gốc đơn hàng!)
+            const activeRepairs = (appState.repairTickets || []).filter(r => r.status !== 'CANCELLED');
+            const repairCustDebt = activeRepairs.reduce((s, r) => s + Math.max(0, (Number(r.custPrice) || 0) - (Number(r.custPaidAmount) || 0)), 0);
+            const repairVendorDebt = activeRepairs.reduce((s, r) => s + (r.jobType === 'OUTSOURCED' ? Math.max(0, (Number(r.vendorCost) || 0) - (Number(r.vendorPaidAmount) || 0)) : 0), 0);
 
             document.getElementById('kpi-revenue').textContent = formatSensitiveVND(totalRevenue);
             document.getElementById('kpi-orders-count').textContent = `${appState.orders.length} phiếu xuất bán`;
@@ -74,8 +78,8 @@
             document.getElementById('kpi-net-profit-sub').textContent = `Lãi ròng: ${formatSensitiveVND(netProfit)}`;
             document.getElementById('kpi-stock-value').textContent = formatSensitiveVND(stockValue);
             document.getElementById('kpi-stock-count').textContent = `${availItems.length} sản phẩm sẵn bán`;
-            document.getElementById('kpi-receivable').textContent = formatVND(totalReceivable);
-            document.getElementById('kpi-payable-sub').textContent = `LCL nợ NCC: ${formatVND(totalPayable)}`;
+            document.getElementById('kpi-receivable').textContent = formatVND(totalReceivable + repairCustDebt);
+            document.getElementById('kpi-payable-sub').textContent = `LCL nợ NCC: ${formatVND(totalPayable)}${repairVendorDebt > 0 ? ` • Thợ DV: ${formatVND(repairVendorDebt)}` : ''}${repairCustDebt > 0 ? ` (gồm DV: ${formatVND(repairCustDebt)})` : ''}`;
             applyRolePermissionsUI();
 
             const recentBox = document.getElementById('dashboard-recent-sales');

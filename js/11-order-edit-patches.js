@@ -479,42 +479,64 @@
         window.renderPnl3TierReportV92 = () => {
             const tbody = document.getElementById('pnl-3tier-tbody');
             if (!tbody || typeof appState === 'undefined') return;
-            const exactDate = (document.getElementById('report-exact-date-picker')?.value || '').trim();
-            const periodMode = (typeof currentReportPeriod !== 'undefined' && currentReportPeriod) ? currentReportPeriod : 'DAY';
-            const now = new Date();
-            const curYear = String(now.getFullYear());
-            const curMonth = String(now.getFullYear()) + '-' + String(now.getMonth() + 1).padStart(2, '0');
+            const exactDate = (document.getElementById('report-exact-date-picker')?.value || window._reportExactDateFilter || '').trim();
+            const periodMode = (typeof currentReportPeriod !== 'undefined' && currentReportPeriod) ? currentReportPeriod : 'MONTH';
+            const fmt = (n) => (typeof formatDots === 'function' ? formatDots(Math.round(n)) : Math.round(n).toLocaleString('vi-VN')) + ' ₫';
+
+            // v124.6: Dùng chung 1 nguồn số liệu chuẩn duy nhất (computeUnifiedServiceAndSalesPnL) khi không lọc 1 ngày rời
+            if (!exactDate && typeof window.computeUnifiedServiceAndSalesPnL === 'function') {
+                const u = window.computeUnifiedServiceAndSalesPnL(periodMode);
+                const lbl = periodMode === 'DAY' ? 'Hôm nay' : periodMode === 'WEEK' ? 'Tuần này' : periodMode === 'MONTH' ? 'Tháng này' : periodMode === 'YEAR' ? 'Năm nay' : 'Tất cả';
+                tbody.innerHTML = `
+                    <tr class="bg-blue-50/40"><td class="py-2 px-3 font-bold text-slate-800">1. Doanh thu thuần bán hàng</td><td class="py-2 px-3 text-right font-extrabold text-blue-700">${fmt(u.salesGoodsRev)}</td><td class="py-2 px-3 text-[11px] text-slate-500">${u.orderCount} đơn xuất bán (${lbl})</td></tr>
+                    <tr><td class="py-2 px-3 font-bold text-slate-800">2. (+) Doanh thu dịch vụ / sửa chữa</td><td class="py-2 px-3 text-right font-extrabold text-emerald-700">${fmt(u.totalServiceRev)}</td><td class="py-2 px-3 text-[11px] text-slate-500">Tự làm + Gửi thợ ngoài + DV trong đơn (${u.repairCount} ca SC)</td></tr>
+                    <tr><td class="py-2 px-3 font-bold text-slate-800">3. (−) Giá vốn hàng bán (COGS)</td><td class="py-2 px-3 text-right font-bold text-rose-600">−${fmt(u.goodsCost)}</td><td class="py-2 px-3 text-[11px] text-slate-500">Giá vốn gốc + chi phí nâng cấp (getItemTotalCost)</td></tr>
+                    <tr><td class="py-2 px-3 font-bold text-slate-800">4. (−) Chi phí thuê thợ sửa ngoài</td><td class="py-2 px-3 text-right font-bold text-rose-600">−${fmt(u.totalServiceCost)}</td><td class="py-2 px-3 text-[11px] text-slate-500">Giá vốn dịch vụ sửa ngoài (đã tách khỏi chi vận hành)</td></tr>
+                    <tr class="bg-emerald-50 border-t-2 border-emerald-200"><td class="py-2.5 px-3 font-black text-emerald-900">TẦNG 1: LỢI NHUẬN GỘP TỔNG</td><td class="py-2.5 px-3 text-right font-black text-emerald-700 text-sm">${fmt(u.grossProfitTotal)}</td><td class="py-2.5 px-3 text-[11px] text-emerald-800 font-semibold">(1) + (2) − (3) − (4)</td></tr>
+                    <tr><td class="py-2 px-3 font-bold text-slate-800">5. (+) Thu nhập khác</td><td class="py-2 px-3 text-right font-bold text-emerald-700">${fmt(u.otherIncome)}</td><td class="py-2 px-3 text-[11px] text-slate-500">Hoàn phí ship, phí đổi trả, thu khác...</td></tr>
+                    <tr><td class="py-2 px-3 font-bold text-slate-800">6. (−) Chi phí vận hành (OPEX)</td><td class="py-2 px-3 text-right font-bold text-rose-600">−${fmt(u.operatingExpenses)}</td><td class="py-2 px-3 text-[11px] text-slate-500">Tiền nhà, lương, điện nước, vật tư, ship...</td></tr>
+                    <tr class="bg-slate-900 text-white"><td class="py-3 px-3 font-black text-sm">TẦNG 3: LỢI NHUẬN RÒNG THỰC NHẬN</td><td class="py-3 px-3 text-right font-black text-base ${u.netProfit >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${fmt(u.netProfit)}</td><td class="py-3 px-3 text-[11px] text-slate-300">Lợi nhuận gộp + (5) − (6)</td></tr>
+                `;
+                return;
+            }
+
+            const now = typeof getTodayStr === 'function' ? getTodayStr() : new Date().toISOString().slice(0, 10);
+            const curYear = now.slice(0, 4);
+            const curMonth = now.slice(0, 7);
             const matchDate = (d) => {
                 const s = String(d || '').slice(0, 10);
-                if (!s) return true;
+                if (!s) return false;
                 if (exactDate) return s === exactDate;
+                if (periodMode === 'DAY') return s === now;
                 if (periodMode === 'YEAR') return s.startsWith(curYear);
                 if (periodMode === 'MONTH') return s.startsWith(curMonth);
                 if (periodMode === 'ALL') return true;
                 return true;
             };
 
-            // Tầng 1: Bán hàng + Giá vốn
+            // Tầng 1: Bán hàng + Giá vốn (dùng getItemTotalCost bao gồm cả chi phí nâng cấp!)
             let salesRev = 0, cogs = 0, serviceRev = 0;
             (appState.orders || []).forEach(o => {
                 if (!matchDate(o.date)) return;
                 salesRev += Number(o.total || o.totalAmount || o.finalTotal || 0);
                 (o.items || []).forEach(oi => {
+                    if (oi.isService || oi.serial === 'DICH-VU') return;
                     const inv = (appState.items || []).find(i => i.id === oi.itemId);
-                    cogs += Number(oi.importPrice || (inv && inv.importPrice) || 0);
+                    cogs += inv ? (typeof getItemTotalCost === 'function' ? getItemTotalCost(inv) : (Number(inv.importPrice) || 0)) : 0;
                 });
             });
 
-            // Phân loại Thu/Chi từ Sổ Quỹ (loại trừ trả nợ NCC, thu nợ cũ, nạp/rút quỹ)
+            // Phân loại Thu/Chi từ Sổ Quỹ (loại trừ trả nợ NCC, thu nợ cũ, nạp/rút quỹ, chuyển quỹ)
             let opex = 0, otherIncome = 0;
             const excludeKw = /trả nợ|thu nợ|ncc|nạp quỹ|rút quỹ|đầu kỳ/i;
             const serviceKw = /sửa chữa|dịch vụ|cài win|vệ sinh|lắp đặt|bảo trì|tiền công/i;
-            const cashEntries = appState.financeRecords || appState.finance || appState.cashbook || appState.transactions || appState.expenses || [];
+            const cashEntries = appState.financeRecords || [];
             cashEntries.forEach(t => {
                 if (!matchDate(t.date || t.createdAt)) return;
+                if (t.type === 'TRANSFER') return;
                 const amt = Number(t.amount || 0);
                 const cat = `${t.category || ''} ${t.note || ''} ${t.description || ''} ${t.type || ''}`;
-                if (t.type === 'TRANSFER' || excludeKw.test(cat)) return;
+                if (excludeKw.test(cat)) return;
                 const isIn = (t.type === 'IN' || t.type === 'INCOME' || t.type === 'THU' || t.kind === 'THU');
                 if (isIn) {
                     if (serviceKw.test(cat)) serviceRev += amt;
@@ -526,12 +548,11 @@
 
             const grossProfit = (salesRev + serviceRev) - cogs;
             const netProfit = grossProfit + otherIncome - opex;
-            const fmt = (n) => (typeof formatDots === 'function' ? formatDots(Math.round(n)) : Math.round(n).toLocaleString('vi-VN')) + ' ₫';
 
             tbody.innerHTML = `
                 <tr class="bg-blue-50/40"><td class="py-2 px-3 font-bold text-slate-800">1. Doanh thu thuần bán hàng</td><td class="py-2 px-3 text-right font-extrabold text-blue-700">${fmt(salesRev)}</td><td class="py-2 px-3 text-[11px] text-slate-500">Tổng đơn xuất bán (${exactDate || 'Tất cả'})</td></tr>
                 <tr><td class="py-2 px-3 font-bold text-slate-800">2. (+) Thu dịch vụ / sửa chữa</td><td class="py-2 px-3 text-right font-extrabold text-emerald-700">${fmt(serviceRev)}</td><td class="py-2 px-3 text-[11px] text-slate-500">Cài Win, sửa máy, bảo trì, lắp đặt</td></tr>
-                <tr><td class="py-2 px-3 font-bold text-slate-800">3. (−) Giá vốn hàng bán (COGS)</td><td class="py-2 px-3 text-right font-bold text-rose-600">−${fmt(cogs)}</td><td class="py-2 px-3 text-[11px] text-slate-500">Giá nhập gốc của linh kiện/máy đã bán</td></tr>
+                <tr><td class="py-2 px-3 font-bold text-slate-800">3. (−) Giá vốn hàng bán (COGS)</td><td class="py-2 px-3 text-right font-bold text-rose-600">−${fmt(cogs)}</td><td class="py-2 px-3 text-[11px] text-slate-500">Giá nhập gốc + chi phí nâng cấp</td></tr>
                 <tr class="bg-emerald-50 border-t-2 border-emerald-200"><td class="py-2.5 px-3 font-black text-emerald-900">TẦNG 1: LỢI NHUẬN GỘP</td><td class="py-2.5 px-3 text-right font-black text-emerald-700 text-sm">${fmt(grossProfit)}</td><td class="py-2.5 px-3 text-[11px] text-emerald-800 font-semibold">(1) + (2) − (3)</td></tr>
                 <tr><td class="py-2 px-3 font-bold text-slate-800">4. (+) Thu nhập khác</td><td class="py-2 px-3 text-right font-bold text-emerald-700">${fmt(otherIncome)}</td><td class="py-2 px-3 text-[11px] text-slate-500">Hoàn phí ship, thu khác...</td></tr>
                 <tr><td class="py-2 px-3 font-bold text-slate-800">5. (−) Chi phí vận hành (OPEX)</td><td class="py-2 px-3 text-right font-bold text-rose-600">−${fmt(opex)}</td><td class="py-2 px-3 text-[11px] text-slate-500">Xăng xe, ship, điện nước, lương...</td></tr>
