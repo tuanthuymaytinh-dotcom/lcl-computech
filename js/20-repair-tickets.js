@@ -739,12 +739,14 @@
       custPaidAmount: pMoney(document.getElementById('rep-cust-paid')?.value),
       custPayFund: document.getElementById('rep-cust-fund')?.value || 'CASH',
       paidDate: prev?.paidDate || todayStr(),
+      custPayments: Array.isArray(prev?.custPayments) ? prev.custPayments : [],
       vendorId: jobType === 'OUTSOURCED' ? (matchedVendor?.id || null) : null,
       vendorName: jobType === 'OUTSOURCED' ? vendorName : '',
       vendorCost: jobType === 'OUTSOURCED' ? pMoney(document.getElementById('rep-vendor-cost')?.value) : 0,
       vendorPaidAmount: jobType === 'OUTSOURCED' ? pMoney(document.getElementById('rep-vendor-paid')?.value) : 0,
       vendorPayFund: document.getElementById('rep-vendor-fund')?.value || 'CASH',
       vendorPaidDate: prev?.vendorPaidDate || todayStr(),
+      vendorPayments: Array.isArray(prev?.vendorPayments) ? prev.vendorPayments : [],
       note: (document.getElementById('rep-note')?.value || '').trim()
     };
 
@@ -796,11 +798,17 @@
     if (typeof showToast === 'function') showToast(`Đã chuyển trạng thái ${id} → ${STATUS_META[nextStatus]?.label || nextStatus}`);
   };
 
+  // ---- IN BIÊN NHẬN SỬA CHỮA / DỊCH VỤ (HỖ TRỢ ĐỦ A4 / A5 / NHIỆT K80 / K58 + VIETQR) ----
   window.printRepairTicketReceipt = function (id) {
     const t = ensureRepairArray().find(x => x.id === id);
     if (!t) return;
     const debt = Math.max(0, (Number(t.custPrice) || 0) - (Number(t.custPaidAmount) || 0));
     const header = typeof getPrintCompanyHeaderHtml === 'function' ? getPrintCompanyHeaderHtml() : '';
+    const words = typeof numberToVietnameseWords === 'function' ? numberToVietnameseWords(t.custPrice || 0) : '';
+    const custPayHist = safeArr(t.custPayments);
+    const payHistHtml = custPayHist.length > 0
+      ? `<div class="pt-1"><div class="font-bold text-[11px] mb-1">Lịch sử thanh toán:</div><ul class="text-[11px] space-y-0.5 text-slate-700">${custPayHist.map(p => `<li>• ${fmtDate(p.date)}: <strong>${fmtVnd(p.amount)}</strong> (${p.fund === 'MB_BANK' ? 'MB Bank' : p.fund === 'OTHER_BANK' ? 'NH khác' : 'Tiền mặt'})${p.note ? ' — ' + esc(p.note) : ''}</li>`).join('')}</ul></div>`
+      : '';
     const html = `
       <div class="max-w-2xl mx-auto p-5 bg-white text-slate-900 text-xs space-y-3">
         ${header}
@@ -819,15 +827,260 @@
           <tr><td class="border border-slate-400 p-2 font-bold">Tổng chi phí dịch vụ:</td><td class="border border-slate-400 p-2 text-right font-extrabold text-sm">${fmtVnd(t.custPrice)}</td></tr>
           <tr><td class="border border-slate-400 p-2">Khách đã thanh toán:</td><td class="border border-slate-400 p-2 text-right font-bold text-emerald-700">${fmtVnd(t.custPaidAmount)}</td></tr>
           <tr class="bg-slate-50"><td class="border border-slate-400 p-2 font-bold">Còn lại cần thanh toán:</td><td class="border border-slate-400 p-2 text-right font-extrabold ${debt > 0 ? 'text-rose-600' : 'text-emerald-700'}">${fmtVnd(debt)}</td></tr>
+          ${words ? `<tr><td class="border border-slate-400 p-2 italic text-slate-600" colspan="2">Bằng chữ: <strong>${esc(words)}</strong></td></tr>` : ''}
         </table>
+        ${payHistHtml}
         ${t.note ? `<div class="text-[11px] italic text-slate-600">Ghi chú: ${esc(t.note)}</div>` : ''}
         <div class="grid grid-cols-2 gap-8 pt-6 text-center font-bold">
           <div>KHÁCH HÀNG<br><span class="font-normal italic text-[11px]">(Ký, ghi rõ họ tên)</span></div>
           <div>ĐẠI DIỆN LCL COMPUTECH<br><span class="font-normal italic text-[11px]">(Ký, ghi rõ họ tên)</span></div>
         </div>
       </div>`;
+
+    const qrUrl = (typeof COMPANY_INFO !== 'undefined' && debt > 0)
+      ? `https://img.vietqr.io/image/${COMPANY_INFO.bankBin}-${COMPANY_INFO.bankAccount}-compact2.png?amount=${debt}&addInfo=${encodeURIComponent(t.id)}&accountName=${encodeURIComponent(COMPANY_INFO.bankOwner)}`
+      : (typeof COMPANY_INFO !== 'undefined'
+        ? `https://img.vietqr.io/image/${COMPANY_INFO.bankBin}-${COMPANY_INFO.bankAccount}-compact2.png?addInfo=${encodeURIComponent(t.id)}&accountName=${encodeURIComponent(COMPANY_INFO.bankOwner)}`
+        : '');
+
+    const detailRows = [
+      { label: 'Thiết bị', value: `${t.deviceName || 'Dịch vụ trực tiếp'}${t.serial ? ' (SN: ' + t.serial + ')' : ''}` },
+      { label: 'Nội dung', value: t.issue },
+      { label: 'Phụ kiện', value: t.accessories || 'Không' },
+      { label: 'Bảo hành', value: `${t.warrantyMonths || 0} tháng` }
+    ];
+    if (t.dueDate) detailRows.push({ label: 'Hẹn trả', value: fmtDate(t.dueDate) });
+    if (t.note) detailRows.push({ label: 'Ghi chú', value: t.note });
+
     if (typeof showManagedPrintPreview === 'function') {
-      showManagedPrintPreview({ type: 'REPAIR_TICKET', supportsThermal: false, title: `Phiếu Sửa Chữa ${t.id}`, standardHtml: html });
+      showManagedPrintPreview({
+        type: 'REPAIR_TICKET',
+        supportsThermal: true,
+        title: `Phiếu Sửa Chữa ${t.id}`,
+        standardHtml: html,
+        thermalData: {
+          docTitle: 'BIÊN NHẬN DỊCH VỤ / SỬA CHỮA',
+          docCode: t.id,
+          dateTimeText: `${t.timeStr || ''} ${fmtDate(t.date)}`.trim(),
+          partnerLabel: 'Khách hàng',
+          partnerName: t.customerName || 'Khách lẻ',
+          partnerPhone: t.customerPhone || '',
+          partnerAddress: '',
+          detailRows,
+          summaryRows: [
+            { label: 'Tổng tiền dịch vụ:', value: `${fmtDots(t.custPrice)} đ`, bold: true },
+            { label: 'Đã thanh toán:', value: `${fmtDots(t.custPaidAmount)} đ` },
+            { label: debt > 0 ? 'CÒN NỢ:' : 'Còn lại:', value: `${fmtDots(debt)} đ`, strong: true }
+          ],
+          amountInWords: words,
+          showQr: Boolean(qrUrl),
+          vietQrUrl: qrUrl,
+          warrantyNote: true,
+          leftSign: 'Khách hàng',
+          rightSign: 'LCL COMPUTECH'
+        }
+      });
+    }
+  };
+
+  // ---- MODAL THU NỢ KH / TRẢ NỢ THỢ NGOÀI (NHIỀU ĐỢT, CHỌN QUỸ TM / MB BANK / NH KHÁC) ----
+  function ensureRepairPaymentModal() {
+    if (document.getElementById('modal-repair-payment')) return;
+    const m = document.createElement('div');
+    m.id = 'modal-repair-payment';
+    m.className = 'app-modal fixed inset-0 z-[130] bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-3 sm:p-4';
+    m.innerHTML = `
+      <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden text-xs">
+        <div id="rep-pay-header" class="px-5 py-3.5 bg-gradient-to-r from-emerald-700 to-teal-800 text-white flex items-center justify-between">
+          <div>
+            <h3 id="rep-pay-title" class="font-extrabold text-sm">Thu Tiền Nợ Dịch Vụ / Sửa Chữa</h3>
+            <p id="rep-pay-subtitle" class="text-[11px] text-emerald-100 mt-0.5"></p>
+          </div>
+          <button type="button" onclick="closeModal('modal-repair-payment')" class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="p-4 space-y-3">
+          <div id="rep-pay-debt-summary" class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between"></div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="font-bold text-slate-700">Số tiền (₫) *</label>
+                <button type="button" onclick="fillFullRepairPayAmount()" class="text-[10px] font-extrabold text-emerald-700 hover:underline">Trả đủ</button>
+              </div>
+              <input id="rep-pay-amount" type="text" value="0" oninput="formatMoneyInput(this)" class="w-full px-3 py-2 rounded-xl border border-emerald-300 font-extrabold text-emerald-700 text-right">
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Ngày thu / trả</label>
+              <input id="rep-pay-date" type="date" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-semibold">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Hình thức / Quỹ</label>
+              <select id="rep-pay-fund" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-semibold">
+                <option value="CASH">Tiền mặt tại quầy</option>
+                <option value="MB_BANK">Chuyển khoản MB Bank</option>
+                <option value="OTHER_BANK">Ngân hàng khác</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Ghi chú</label>
+              <input id="rep-pay-note" type="text" placeholder="VD: Khách CK / trả nốt..." class="w-full px-2.5 py-2 rounded-xl border border-slate-300">
+            </div>
+          </div>
+          <div id="rep-pay-history-box" class="space-y-1"></div>
+        </div>
+        <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-repair-payment')" class="px-4 py-2 rounded-xl bg-slate-200 font-bold">Đóng</button>
+          <button id="rep-pay-submit-btn" type="button" onclick="submitRepairPayment()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold">Xác Nhận &amp; Đồng Bộ Thu/Chi</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(m);
+  }
+
+  window.openRepairPaymentModal = function (ticketId, kind = 'CUST') {
+    const t = ensureRepairArray().find(x => x.id === ticketId);
+    if (!t) return;
+    ensureRepairPaymentModal();
+    const isVendor = kind === 'VENDOR';
+    const total = isVendor ? (Number(t.vendorCost) || 0) : (Number(t.custPrice) || 0);
+    const paid = isVendor ? (Number(t.vendorPaidAmount) || 0) : (Number(t.custPaidAmount) || 0);
+    const debt = Math.max(0, total - paid);
+    window._repairPayCtx = { ticketId, kind, debt };
+
+    const hdr = document.getElementById('rep-pay-header');
+    if (hdr) hdr.className = isVendor
+      ? 'px-5 py-3.5 bg-gradient-to-r from-amber-600 to-orange-700 text-white flex items-center justify-between'
+      : 'px-5 py-3.5 bg-gradient-to-r from-emerald-700 to-teal-800 text-white flex items-center justify-between';
+    document.getElementById('rep-pay-title').textContent = isVendor ? `Trả Tiền Thợ Sửa Ngoài (${t.id})` : `Thu Nợ Dịch Vụ / Sửa Chữa (${t.id})`;
+    document.getElementById('rep-pay-subtitle').textContent = isVendor
+      ? `${t.vendorName || 'Thợ ngoài'} • ${t.issue}`
+      : `${t.customerName || 'Khách lẻ'} • ${t.issue}`;
+    document.getElementById('rep-pay-debt-summary').innerHTML = `
+      <div><div class="text-[10px] text-slate-500">Tổng phải ${isVendor ? 'trả thợ' : 'thu khách'}</div><div class="font-bold text-slate-900">${fmtVnd(total)}</div></div>
+      <div><div class="text-[10px] text-slate-500">Đã ${isVendor ? 'trả' : 'thu'}</div><div class="font-bold text-emerald-700">${fmtVnd(paid)}</div></div>
+      <div class="text-right"><div class="text-[10px] text-rose-600 font-bold">Còn nợ</div><div class="font-black text-rose-600 text-sm">${fmtVnd(debt)}</div></div>
+    `;
+    document.getElementById('rep-pay-amount').value = fmtDots(debt);
+    document.getElementById('rep-pay-date').value = todayStr();
+    document.getElementById('rep-pay-fund').value = isVendor ? (t.vendorPayFund || 'CASH') : (t.custPayFund || 'CASH');
+    document.getElementById('rep-pay-note').value = '';
+    const subBtn = document.getElementById('rep-pay-submit-btn');
+    if (subBtn) subBtn.className = isVendor
+      ? 'px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold'
+      : 'px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold';
+
+    const hist = safeArr(isVendor ? t.vendorPayments : t.custPayments);
+    const hBox = document.getElementById('rep-pay-history-box');
+    if (hBox) {
+      hBox.innerHTML = hist.length === 0 ? '' : `
+        <div class="text-[10px] font-bold uppercase text-slate-500 pt-1">Lịch sử các đợt trước (${hist.length} lần)</div>
+        <div class="max-h-28 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl bg-slate-50">
+          ${hist.map(h => `<div class="px-2.5 py-1.5 flex items-center justify-between text-[11px]"><span>${fmtDate(h.date)} • ${h.fund === 'MB_BANK' ? 'MB Bank' : h.fund === 'OTHER_BANK' ? 'NH khác' : 'Tiền mặt'}${h.note ? ' — ' + esc(h.note) : ''}</span><strong class="text-emerald-700 whitespace-nowrap">${fmtVnd(h.amount)}</strong></div>`).join('')}
+        </div>`;
+    }
+
+    if (typeof openModal === 'function') openModal('modal-repair-payment');
+  };
+
+  window.fillFullRepairPayAmount = function () {
+    const d = window._repairPayCtx?.debt || 0;
+    const el = document.getElementById('rep-pay-amount');
+    if (el) el.value = fmtDots(d);
+  };
+
+  window.submitRepairPayment = function () {
+    const ctx = window._repairPayCtx;
+    if (!ctx) return;
+    const t = ensureRepairArray().find(x => x.id === ctx.ticketId);
+    if (!t) return;
+    const amt = pMoney(document.getElementById('rep-pay-amount')?.value);
+    const date = document.getElementById('rep-pay-date')?.value || todayStr();
+    const fund = document.getElementById('rep-pay-fund')?.value || 'CASH';
+    const note = (document.getElementById('rep-pay-note')?.value || '').trim();
+    const isVendor = ctx.kind === 'VENDOR';
+    if (amt <= 0) {
+      if (typeof showToast === 'function') showToast('Vui lòng nhập số tiền lớn hơn 0!', 'error');
+      return;
+    }
+    if (amt > ctx.debt) {
+      if (typeof showToast === 'function') showToast(`Số tiền (${fmtVnd(amt)}) lớn hơn số nợ còn lại (${fmtVnd(ctx.debt)})!`, 'error');
+      return;
+    }
+
+    const rec = {
+      id: typeof generateUniqueId === 'function' ? generateUniqueId(isVendor ? 'VSC' : 'TSC') : 'PAY-' + Date.now(),
+      date, amount: amt, fund, note
+    };
+    if (isVendor) {
+      if (!Array.isArray(t.vendorPayments)) t.vendorPayments = [];
+      t.vendorPayments.unshift(rec);
+      t.vendorPaidAmount = Math.min(Number(t.vendorCost) || 0, (Number(t.vendorPaidAmount) || 0) + amt);
+      t.vendorPayFund = fund;
+      t.vendorPaidDate = date;
+    } else {
+      if (!Array.isArray(t.custPayments)) t.custPayments = [];
+      t.custPayments.unshift(rec);
+      t.custPaidAmount = Math.min(Number(t.custPrice) || 0, (Number(t.custPaidAmount) || 0) + amt);
+      t.custPayFund = fund;
+      t.paidDate = date;
+    }
+
+    syncRepairTicketToFinance(t);
+    if (typeof appendAuditLog === 'function') {
+      appendAuditLog(isVendor ? 'Trả nợ thợ sửa ngoài' : 'Thu nợ sửa chữa DV', t.id, `${fmtVnd(amt)} (${fund === 'MB_BANK' ? 'MB Bank' : fund === 'OTHER_BANK' ? 'NH khác' : 'Tiền mặt'})`);
+    }
+    if (typeof saveState === 'function') saveState();
+    if (typeof closeModal === 'function') closeModal('modal-repair-payment');
+    window.renderRepairsTab();
+    if (typeof renderFinanceTab === 'function') renderFinanceTab();
+    if (typeof renderDashboard === 'function') renderDashboard();
+    window.injectUnifiedSummaryIntoReports();
+    if (typeof showToast === 'function') {
+      showToast(isVendor ? `Đã trả thợ ${fmtVnd(amt)} cho phiếu ${t.id}!` : `Đã thu nợ dịch vụ ${fmtVnd(amt)} cho phiếu ${t.id}!`);
+    }
+    if (!isVendor) window.printRepairTicketReceipt(t.id);
+  };
+
+  // ---- HIỂN THỊ NỢ DỊCH VỤ & SỬA CHỮA NGAY TRONG "LỊCH NHẮC CÔNG NỢ KH & NCC" TRÊN DASHBOARD ----
+  window.injectRepairDebtsIntoDashboardReminders = function () {
+    const box = document.getElementById('dashboard-debt-reminders');
+    if (!box || !appState) return;
+    // Gỡ bản render cũ để không bao giờ nhân đôi
+    box.querySelectorAll('.lcl-repair-debt-card').forEach(el => el.remove());
+    const repairs = ensureRepairArray().filter(r => r.status !== 'CANCELLED');
+    const cards = [];
+    repairs.forEach(r => {
+      const cDebt = Math.max(0, (Number(r.custPrice) || 0) - (Number(r.custPaidAmount) || 0));
+      const vDebt = r.jobType === 'OUTSOURCED' ? Math.max(0, (Number(r.vendorCost) || 0) - (Number(r.vendorPaidAmount) || 0)) : 0;
+      if (cDebt > 0) {
+        cards.push(`
+          <div class="lcl-repair-debt-card p-2.5 rounded-xl bg-teal-50/90 border border-teal-200 flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0 cursor-pointer" onclick="switchTab('repairs')">
+              <div class="font-bold text-slate-900 truncate"><span class="px-1.5 py-0.5 mr-1 rounded bg-teal-600 text-white text-[9px] font-extrabold">DV</span>${esc(r.customerName)} <span class="text-[10px] text-slate-500 font-normal">• ${esc(r.issue)}</span></div>
+              <div class="text-[11px] font-bold text-teal-800 mt-0.5">Khách nợ sửa chữa: ${fmtVnd(cDebt)} <span class="font-mono-code text-[10px] text-slate-500">(${esc(r.id)})</span></div>
+            </div>
+            <button type="button" onclick="openRepairPaymentModal('${esc(r.id)}', 'CUST')" class="px-2.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-[10px] whitespace-nowrap shrink-0">Thu nợ DV</button>
+          </div>
+        `);
+      }
+      if (vDebt > 0) {
+        cards.push(`
+          <div class="lcl-repair-debt-card p-2.5 rounded-xl bg-amber-50 border border-amber-300 flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0 cursor-pointer" onclick="switchTab('repairs')">
+              <div class="font-bold text-slate-900 truncate"><span class="px-1.5 py-0.5 mr-1 rounded bg-amber-600 text-white text-[9px] font-extrabold">Thợ</span>${esc(r.vendorName || 'Thợ sửa ngoài')} <span class="text-[10px] text-slate-500 font-normal">• ${esc(r.issue)}</span></div>
+              <div class="text-[11px] font-bold text-amber-900 mt-0.5">LCL nợ thợ ngoài: ${fmtSens(vDebt)} <span class="font-mono-code text-[10px] text-slate-500">(${esc(r.id)})</span></div>
+            </div>
+            <button type="button" onclick="openRepairPaymentModal('${esc(r.id)}', 'VENDOR')" class="px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-[10px] whitespace-nowrap shrink-0">Trả thợ</button>
+          </div>
+        `);
+      }
+    });
+    if (cards.length > 0) {
+      // Nếu đang hiện thông báo "không có công nợ" trống thì xóa đi
+      const emptyMsg = box.querySelector('div.text-center, p.text-center');
+      if (emptyMsg && /chưa có|không có/i.test(emptyMsg.textContent || '')) emptyMsg.remove();
+      box.insertAdjacentHTML('afterbegin', cards.join(''));
     }
   };
 
@@ -902,7 +1155,9 @@
             </td>
             <td class="py-2.5 px-3 text-right whitespace-nowrap font-extrabold ${profit >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${fmtSens(profit)}</td>
             <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-              <button type="button" onclick="printRepairTicketReceipt('${esc(r.id)}')" title="In biên nhận sửa chữa" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[10px]"><i class="fa-solid fa-print"></i></button>
+              ${cDebt > 0 ? `<button type="button" onclick="openRepairPaymentModal('${esc(r.id)}', 'CUST')" title="Thu nợ dịch vụ từ khách" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px]">Thu nợ</button>` : ''}
+              ${vDebt > 0 ? `<button type="button" onclick="openRepairPaymentModal('${esc(r.id)}', 'VENDOR')" title="Trả tiền thợ sửa ngoài" class="px-2 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10px]">Trả thợ</button>` : ''}
+              <button type="button" onclick="printRepairTicketReceipt('${esc(r.id)}')" title="In biên nhận A4/A5/nhiệt K80" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[10px]"><i class="fa-solid fa-print"></i></button>
               <button type="button" onclick="openRepairTicketModal('${esc(r.id)}')" title="Sửa phiếu" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10px]"><i class="fa-solid fa-pen"></i></button>
               <button type="button" onclick="deleteRepairTicket('${esc(r.id)}')" title="Xóa phiếu" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[10px]"><i class="fa-solid fa-trash"></i></button>
             </td>
@@ -942,10 +1197,22 @@
     window.renderReportsTab = wrapped;
   }
 
+  if (typeof window.renderDashboard === 'function' && !window.renderDashboard._repairsDebtWrapped) {
+    const _origDash = window.renderDashboard;
+    const wrapped = function () {
+      const res = _origDash.apply(this, arguments);
+      window.injectRepairDebtsIntoDashboardReminders();
+      return res;
+    };
+    wrapped._repairsDebtWrapped = true;
+    window.renderDashboard = wrapped;
+  }
+
   window.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => {
       injectNavAndPanel();
       window.renderRepairsTable();
+      window.injectRepairDebtsIntoDashboardReminders();
     }, 300);
   });
 })();
